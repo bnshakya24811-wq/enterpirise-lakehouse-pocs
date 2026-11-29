@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS Lakehouse — Batch vs. Real-Time Streaming Flow (DynamoDB Source)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    }
+    .svg-node {
+      cursor: pointer;
+      transition: opacity 0.18s ease, filter 0.18s ease;
+    }
+    .svg-node:hover {
+      filter: brightness(1.12);
+    }
+    .svg-node.selected .node-box {
+      stroke: #fbbf24 !important;
+      stroke-width: 2.8 !important;
+    }
+    .dimmed {
+      opacity: 0.22 !important;
+    }
+    @keyframes dashMove {
+      to { stroke-dashoffset: -28; }
+    }
+    .edge-animated {
+      stroke-dasharray: 8 6;
+      animation: dashMove 1.1s linear infinite;
+    }
+    .mode-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900">
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center font-extrabold text-slate-950 text-xs shadow">
+          DDB
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight">AWS Iceberg Lakehouse: Batch vs. Real-Time Flow (DynamoDB Source)</h1>
+          <p class="text-[11px] sm:text-xs text-slate-400">Dual-consumer serverless streaming into Amazon S3 Tables alongside 15-min micro-batch ETL — unified under AWS Lake Formation &amp; Report Builder</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" class="mode-btn active px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-700 bg-slate-800 text-slate-200 transition-colors" data-mode="all">Both Paths</button>
+        <button type="button" class="mode-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-700 bg-slate-800 text-slate-200 transition-colors" data-mode="batch">Batch (15-Min)</button>
+        <button type="button" class="mode-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-700 bg-slate-800 text-slate-200 transition-colors" data-mode="realtime">Real-Time (30s–2m)</button>
+        <button type="button" class="mode-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-700 bg-slate-800 text-slate-200 transition-colors" data-mode="gov">Lake Formation</button>
+        <button type="button" id="btn-animate" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors">
+          ▶ Pause Flow
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Interactive SVG Architecture Diagram -->
+    <section class="card p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900">End-to-End Architecture: Normal Batch vs. Serverless Real-Time Streaming</h2>
+          <p class="text-xs text-slate-500">Click any component in the diagram to inspect its exact role, idle cost, Lake Formation governance, and backfill behavior.</p>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] font-semibold">
+          <span class="inline-flex items-center gap-1.5 text-sky-700"><span class="w-3 h-1.5 rounded bg-sky-500 inline-block"></span>Normal Batch (15m)</span>
+          <span class="inline-flex items-center gap-1.5 text-emerald-700"><span class="w-3 h-1.5 rounded bg-emerald-500 inline-block"></span>Real-Time (30s–2m)</span>
+          <span class="inline-flex items-center gap-1.5 text-amber-700"><span class="w-3 h-1.5 rounded bg-amber-500 inline-block"></span>Audit / Governance</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-950 rounded-xl border border-slate-800 p-3 sm:p-4 overflow-x-auto">
+        <svg id="archSvg" viewBox="0 0 1240 590" class="w-full min-w-[920px] h-auto block" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AWS Lakehouse Batch vs Real-Time Streaming Architecture from DynamoDB">
+          <defs>
+            <marker id="arrSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+            </marker>
+            <marker id="arrEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+            </marker>
+            <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+            </marker>
+            <marker id="arrPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#c084fc"/>
+            </marker>
+          </defs>
+
+          <!-- ==================== BACKGROUND SWIMLANES ==================== -->
+          <!-- Top Lane: Normal Batch Path -->
+          <rect x="210" y="18" width="760" height="214" rx="14" fill="rgba(56, 189, 248, 0.06)" stroke="#1e3a5f" stroke-dasharray="6 4"/>
+          <text x="226" y="39" fill="#38bdf8" font-size="11" font-weight="800" letter-spacing="0.07em">PATH A • NORMAL BATCH / MICRO-BATCH FLOW (15-MIN CADENCE • DEFAULT FOR 80–90% OF SOURCES)</text>
+
+          <!-- Bottom Lane: Real-Time Streaming Path -->
+          <rect x="210" y="252" width="760" height="214" rx="14" fill="rgba(52, 211, 153, 0.06)" stroke="#14532d" stroke-dasharray="6 4"/>
+          <text x="226" y="273" fill="#34d399" font-size="11" font-weight="800" letter-spacing="0.07em">PATH B • SERVERLESS REAL-TIME STREAMING FLOW (30s–2m • $0 IDLE • SELECTIVE REAL-TIME SOURCES)</text>
+
+          <!-- Unified Governance Bar (Bottom) -->
+          <g class="svg-node" data-node="governance" data-group="gov">
+            <rect class="node-box" x="210" y="486" width="1012" height="86" rx="12" fill="#231c0d" stroke="#f59e0b" stroke-width="2"/>
+            <text x="230" y="510" fill="#fbbf24" font-size="11.5" font-weight="800" letter-spacing="0.06em">UNIFIED LAKEHOUSE GOVERNANCE PLANE (IDENTICAL ACROSS BATCH &amp; REAL-TIME)</text>
+            <text x="230" y="531" fill="#f8fafc" font-size="12" font-weight="700">AWS Glue Data Catalog  +  AWS Lake Formation (Row-Level Tenant Filters &amp; Column-Level PII Masking)</text>
+            <text x="230" y="551" fill="#fde68a" font-size="10.5">Both Batch Silver/Gold Iceberg and Streaming Silver S3 Tables inherit the exact same LF-Tags, security rules, and DataHub lineage.</text>
+          </g>
+
+          <!-- ==================== LEFT SOURCE COLUMN ==================== -->
+          <!-- DynamoDB Source -->
+          <g class="svg-node selected" data-node="ddb" data-group="shared">
+            <rect class="node-box" x="18" y="156" width="166" height="174" rx="12" fill="#172554" stroke="#60a5fa" stroke-width="2"/>
+            <text x="101" y="182" text-anchor="middle" fill="#93c5fd" font-size="10" font-weight="800">SOURCE SYSTEM</text>
+            <text x="101" y="205" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="800">Amazon DynamoDB</text>
+            <text x="101" y="225" text-anchor="middle" fill="#cbd5e1" font-size="10">Nested type-wrapped JSON</text>
+            <text x="101" y="241" text-anchor="middle" fill="#cbd5e1" font-size="10">INSERT / MODIFY / REMOVE</text>
+            <rect x="32" y="256" width="138" height="58" rx="8" fill="#1e3a8a" stroke="#3b82f6" stroke-width="1.2"/>
+            <text x="101" y="275" text-anchor="middle" fill="#e0f2fe" font-size="10.5" font-weight="700">Kinesis Data Streams</text>
+            <text x="101" y="290" text-anchor="middle" fill="#bae6fd" font-size="9.5">(Native On-Demand CDC)</text>
+            <text x="101" y="304" text-anchor="middle" fill="#93c5fd" font-size="9">Supports many consumers</text>
+          </g>
+
+          <!-- Optional OpenSearch Note (Bottom Left) -->
+          <g class="svg-node" data-node="opensearch" data-group="shared">
+            <rect class="node-box" x="18" y="486" width="166" height="86" rx="12" fill="#1e1b2e" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="101" y="508" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-weight="800">SEPARATE OPERATIONAL</text>
+            <text x="101" y="527" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">OpenSearch (Optional)</text>
+            <text x="101" y="544" text-anchor="middle" fill="#94a3b8" font-size="9.2">Full-text search &amp; live</text>
+            <text x="101" y="558" text-anchor="middle" fill="#94a3b8" font-size="9.2">single-source lookups only</text>
+          </g>
+
+          <!-- ==================== CONNECTORS ==================== -->
+          <!-- Source -> Consumer 1 (Bronze Batch) -->
+          <path class="edge-batch edge-animated" d="M 184 210 L 204 210 L 204 128 L 228 128" fill="none" stroke="#38bdf8" stroke-width="2.4" marker-end="url(#arrSky)"/>
+          <!-- Source -> Consumer 2 (Real-Time Firehose) -->
+          <path class="edge-realtime edge-animated" d="M 184 285 L 204 285 L 204 362 L 228 362" fill="none" stroke="#34d399" stroke-width="2.6" marker-end="url(#arrEmerald)"/>
+          <!-- Source -> OpenSearch (dashed optional) -->
+          <path d="M 101 330 L 101 482" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+          <!-- Path A Edges -->
+          <path class="edge-batch edge-animated" d="M 384 128 L 414 128" fill="none" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrSky)"/>
+          <path class="edge-batch edge-animated" d="M 578 128 L 608 128" fill="none" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrSky)"/>
+          <path class="edge-batch edge-animated" d="M 768 128 L 798 128" fill="none" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrSky)"/>
+          <!-- Path A Gold -> Report Builder -->
+          <path class="edge-batch edge-animated" d="M 952 128 L 990 128 L 990 212 L 1014 212" fill="none" stroke="#38bdf8" stroke-width="2.4" marker-end="url(#arrSky)"/>
+
+          <!-- Path B Edges -->
+          <path class="edge-realtime edge-animated" d="M 424 362 L 464 362" fill="none" stroke="#34d399" stroke-width="2.4" marker-end="url(#arrEmerald)"/>
+          <path class="edge-realtime edge-animated" d="M 684 362 L 724 362" fill="none" stroke="#34d399" stroke-width="2.4" marker-end="url(#arrEmerald)"/>
+          <!-- Path B Gold View -> Report Builder -->
+          <path class="edge-realtime edge-animated" d="M 952 362 L 990 362 L 990 282 L 1014 282" fill="none" stroke="#34d399" stroke-width="2.6" marker-end="url(#arrEmerald)"/>
+
+          <!-- One-Off Backfill Arrow (Bronze -> Streaming Silver) -->
+          <path class="edge-gov" d="M 306 184 L 306 238 L 574 238 L 574 294" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrAmber)"/>
+          <rect x="358" y="227" width="186" height="20" rx="10" fill="#231c0d" stroke="#f59e0b" stroke-width="1"/>
+          <text x="451" y="240.5" text-anchor="middle" fill="#fde68a" font-size="9" font-weight="700">One-Off EMR Backfill (If Needed)</text>
+
+          <!-- Governance upward dashed connectors -->
+          <path class="edge-gov" d="M 574 486 L 574 432" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 4"/>
+          <path class="edge-gov" d="M 874 486 L 874 432" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 4"/>
+          <path class="edge-gov" d="M 1118 486 L 1118 394" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 4"/>
+
+          <!-- ==================== PATH A NODES (NORMAL BATCH) ==================== -->
+          <!-- A1: Bronze Raw S3 -->
+          <g class="svg-node" data-node="bronze" data-group="batch">
+            <rect class="node-box" x="230" y="64" width="154" height="120" rx="10" fill="#1c1917" stroke="#f59e0b" stroke-width="1.8"/>
+            <text x="307" y="85" text-anchor="middle" fill="#fbbf24" font-size="9.5" font-weight="800">CONSUMER 1 • BRONZE</text>
+            <text x="307" y="106" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">Raw S3 Bucket</text>
+            <text x="307" y="124" text-anchor="middle" fill="#cbd5e1" font-size="9.8">Untouched raw JSON</text>
+            <text x="307" y="140" text-anchor="middle" fill="#cbd5e1" font-size="9.8">Audit &amp; Replay SoR</text>
+            <text x="307" y="162" text-anchor="middle" fill="#fcd34d" font-size="9">Never queried by UI</text>
+          </g>
+
+          <!-- A2: Event-Driven Batch Compute -->
+          <g class="svg-node" data-node="batch-compute" data-group="batch">
+            <rect class="node-box" x="416" y="64" width="162" height="120" rx="10" fill="#0f253d" stroke="#38bdf8" stroke-width="1.8"/>
+            <text x="497" y="85" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-weight="800">15-MIN MICRO-BATCH</text>
+            <text x="497" y="106" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">SNS → Lambda → EB</text>
+            <text x="497" y="124" text-anchor="middle" fill="#7dd3fc" font-size="10.5" font-weight="700">EMR Serverless / Glue</text>
+            <text x="497" y="142" text-anchor="middle" fill="#cbd5e1" font-size="9.5">PySpark flatten &amp; MERGE</text>
+            <text x="497" y="158" text-anchor="middle" fill="#94a3b8" font-size="9">Turned OFF for RT tables</text>
+          </g>
+
+          <!-- A3: Batch Silver Iceberg -->
+          <g class="svg-node" data-node="batch-silver" data-group="batch">
+            <rect class="node-box" x="610" y="64" width="158" height="120" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="1.8"/>
+            <text x="689" y="85" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-weight="800">BATCH SILVER</text>
+            <text x="689" y="106" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">Apache Iceberg</text>
+            <text x="689" y="124" text-anchor="middle" fill="#cbd5e1" font-size="9.8">Cleansed &amp; conformed</text>
+            <text x="689" y="140" text-anchor="middle" fill="#cbd5e1" font-size="9.8">Deduplicated state</text>
+            <text x="689" y="162" text-anchor="middle" fill="#38bdf8" font-size="9">Freshness: ~15 mins</text>
+          </g>
+
+          <!-- A4: Batch Gold Iceberg -->
+          <g class="svg-node" data-node="batch-gold" data-group="batch">
+            <rect class="node-box" x="800" y="64" width="152" height="120" rx="10" fill="#29210b" stroke="#eab308" stroke-width="1.8"/>
+            <text x="876" y="85" text-anchor="middle" fill="#fde047" font-size="9.5" font-weight="800">BATCH GOLD</text>
+            <text x="876" y="106" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">Gold Iceberg</text>
+            <text x="876" y="124" text-anchor="middle" fill="#fef08a" font-size="9.8">Curated data products</text>
+            <text x="876" y="140" text-anchor="middle" fill="#cbd5e1" font-size="9.8">Multi-source joins</text>
+            <text x="876" y="162" text-anchor="middle" fill="#fbbf24" font-size="9">Lake Formation FGAC</text>
+          </g>
+
+          <!-- ==================== PATH B NODES (REAL-TIME STREAMING) ==================== -->
+          <!-- B1: Firehose + Lambda Flatten -->
+          <g class="svg-node" data-node="firehose" data-group="realtime">
+            <rect class="node-box" x="230" y="296" width="194" height="134" rx="10" fill="#0d2922" stroke="#10b981" stroke-width="2"/>
+            <text x="327" y="317" text-anchor="middle" fill="#34d399" font-size="9.5" font-weight="800">CONSUMER 2 • SERVERLESS</text>
+            <text x="327" y="338" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">Amazon Data Firehose</text>
+            <text x="327" y="356" text-anchor="middle" fill="#a7f3d0" font-size="10.5" font-weight="700">+ Lambda Flatten</text>
+            <text x="327" y="376" text-anchor="middle" fill="#cbd5e1" font-size="9.5">Unwraps DynamoDB JSON</text>
+            <text x="327" y="392" text-anchor="middle" fill="#cbd5e1" font-size="9.5">Flatten &amp; Append (no delete files)</text>
+            <text x="327" y="413" text-anchor="middle" fill="#34d399" font-size="9.5" font-weight="700">$0 idle cost • 60s buffer</text>
+          </g>
+
+          <!-- B2: Streaming Silver (Amazon S3 Tables) -->
+          <g class="svg-node" data-node="rt-silver" data-group="realtime">
+            <rect class="node-box" x="466" y="296" width="218" height="134" rx="10" fill="#0f2926" stroke="#14b8a6" stroke-width="2"/>
+            <text x="575" y="317" text-anchor="middle" fill="#2dd4bf" font-size="9.5" font-weight="800">STREAMING SILVER</text>
+            <text x="575" y="338" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">Amazon S3 Tables</text>
+            <text x="575" y="356" text-anchor="middle" fill="#99f6e4" font-size="10">(Managed Apache Iceberg V2)</text>
+            <text x="575" y="376" text-anchor="middle" fill="#cbd5e1" font-size="9.5">Append-only flattened events</text>
+            <text x="575" y="392" text-anchor="middle" fill="#cbd5e1" font-size="9.5">Auto-compaction &amp; snapshot cleanup</text>
+            <text x="575" y="413" text-anchor="middle" fill="#fbbf24" font-size="9.5" font-weight="700">Governed by Lake Formation</text>
+          </g>
+
+          <!-- B3: Real-Time Gold View / MV -->
+          <g class="svg-node" data-node="rt-gold" data-group="realtime">
+            <rect class="node-box" x="726" y="296" width="226" height="134" rx="10" fill="#2b220a" stroke="#f59e0b" stroke-width="2"/>
+            <text x="839" y="317" text-anchor="middle" fill="#fde047" font-size="9.5" font-weight="800">REAL-TIME GOLD VIEW / MV</text>
+            <text x="839" y="338" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">Current-State Gold View</text>
+            <text x="839" y="356" text-anchor="middle" fill="#fef08a" font-size="9.8">Deduplicates mutable DDB rows</text>
+            <text x="839" y="374" text-anchor="middle" fill="#cbd5e1" font-size="9.5">ROW_NUMBER() latest per PK</text>
+            <text x="839" y="390" text-anchor="middle" fill="#cbd5e1" font-size="9.5">Excludes REMOVE tombstones</text>
+            <text x="839" y="413" text-anchor="middle" fill="#34d399" font-size="9.5" font-weight="700">Freshness: 30s – 2 min</text>
+          </g>
+
+          <!-- ==================== RIGHT SERVING & REPORT BUILDER COLUMN ==================== -->
+          <g class="svg-node" data-node="serving" data-group="shared">
+            <rect class="node-box" x="1016" y="100" width="206" height="294" rx="14" fill="#1e1b4b" stroke="#818cf8" stroke-width="2"/>
+            <text x="1119" y="126" text-anchor="middle" fill="#a5b4fc" font-size="10" font-weight="800">UNIFIED CONSUMPTION</text>
+            <text x="1119" y="149" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="800">Report Builder UI</text>
+            <text x="1119" y="168" text-anchor="middle" fill="#c7d2fe" font-size="10">Drag-and-drop datasets</text>
+
+            <rect x="1032" y="186" width="174" height="58" rx="8" fill="#312e81" stroke="#6366f1" stroke-width="1.2"/>
+            <text x="1119" y="206" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">Semantic / Query API</text>
+            <text x="1119" y="222" text-anchor="middle" fill="#c7d2fe" font-size="9.2">Tenant guardrails + cache</text>
+            <text x="1119" y="236" text-anchor="middle" fill="#a5b4fc" font-size="9">Shows "Data as of..." SLA</text>
+
+            <rect x="1032" y="256" width="174" height="56" rx="8" fill="#0f2926" stroke="#10b981" stroke-width="1.3"/>
+            <text x="1119" y="275" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="800">Start: Amazon Athena</text>
+            <text x="1119" y="291" text-anchor="middle" fill="#cbd5e1" font-size="9.2">Result Reuse + Provisioned</text>
+            <text x="1119" y="304" text-anchor="middle" fill="#94a3b8" font-size="8.8">$0 idle • Native S3 Tables</text>
+
+            <rect x="1032" y="322" width="174" height="56" rx="8" fill="#172554" stroke="#60a5fa" stroke-width="1.2" stroke-dasharray="4 3"/>
+            <text x="1119" y="341" text-anchor="middle" fill="#93c5fd" font-size="10.5" font-weight="800">Scale: Redshift Serverless</text>
+            <text x="1119" y="357" text-anchor="middle" fill="#cbd5e1" font-size="9.2">Sub-2s high concurrency</text>
+            <text x="1119" y="370" text-anchor="middle" fill="#94a3b8" font-size="8.8">Iceberg MVs + same FGAC</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Component Inspector -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
+        <div class="lg:col-span-8 rounded-xl bg-slate-50 border border-slate-200 p-4">
+          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+            <span id="insp-badge" class="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold bg-blue-100 text-blue-800 uppercase">Source System</span>
+            <h3 id="insp-title" class="text-sm sm:text-base font-extrabold text-slate-900">Amazon DynamoDB + Kinesis Data Streams</h3>
+          </div>
+          <p id="insp-desc" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            Enabling DynamoDB's native Kinesis Data Streams integration (On-Demand) captures every INSERT, MODIFY, and REMOVE event once and fans it out cleanly to multiple independent consumers without impacting live application writes.
+          </p>
+          <ul id="insp-bullets" class="mt-2.5 space-y-1 text-xs text-slate-700 list-disc pl-5">
+            <li>Supports Consumer 1 (Bronze archive), Consumer 2 (Firehose → Streaming Silver), and optional OpenSearch independently.</li>
+            <li>Avoids DynamoDB Streams' 2-reader-per-shard throttling limit when multiple downstream consumers subscribe.</li>
+          </ul>
+        </div>
+        <div class="lg:col-span-4 rounded-xl bg-amber-50/70 border border-amber-200 p-4 text-xs space-y-2">
+          <div class="font-extrabold text-amber-900 uppercase text-[10.5px] tracking-wide">Key Architectural Guardrails</div>
+          <p class="text-slate-700"><strong>1. No Dual Writers:</strong> For a table served by Path B (Firehose → Streaming Silver), turn off Path A's 15-min batch Bronze→Silver job so two writers never collide.</p>
+          <p class="text-slate-700"><strong>2. Bronze Stays Immutable:</strong> If Consumer 2 ever has a transform bug, run a one-off EMR Serverless backfill from Bronze S3 into Streaming Silver.</p>
+          <p class="text-slate-700"><strong>3. Iceberg V2 for Athena:</strong> Keep S3 Tables on Iceberg format-version 2 while Athena queries them.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Concise Side-by-Side Comparison Table -->
+    <section class="card p-5">
+      <h2 class="text-sm sm:text-base font-extrabold text-slate-900 mb-3">Batch Path (Path A) vs. Serverless Real-Time Path (Path B)</h2>
+      <div class="overflow-x-auto rounded-xl border border-slate-200">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-100 text-slate-700 uppercase text-[10.5px]">
+            <tr>
+              <th class="px-3 py-2.5 font-bold">Dimension</th>
+              <th class="px-3 py-2.5 font-bold">Path A: Normal Batch (15-Min)</th>
+              <th class="px-3 py-2.5 font-bold">Path B: Serverless Real-Time (30s–2m)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            <tr class="bg-white">
+              <td class="px-3 py-2.5 font-bold text-slate-900">Best For</td>
+              <td class="px-3 py-2.5 text-slate-700">80–90% of analytical sources, complex multi-table joins, heavy backfills.</td>
+              <td class="px-3 py-2.5 text-emerald-900 bg-emerald-50/40 font-medium">Selective real-time Report Builder sources (e.g., live DynamoDB tables, SMS/Email status).</td>
+            </tr>
+            <tr class="bg-white">
+              <td class="px-3 py-2.5 font-bold text-slate-900">Write Pattern</td>
+              <td class="px-3 py-2.5 text-slate-700">Bronze S3 &rarr; EMR Serverless PySpark flatten &amp; Iceberg MERGE &rarr; Silver/Gold.</td>
+              <td class="px-3 py-2.5 text-emerald-900 bg-emerald-50/40 font-medium">Firehose + Lambda <strong>Flatten &amp; Append</strong> &rarr; S3 Tables (auto-compacted) &rarr; Gold Current-State View/MV.</td>
+            </tr>
+            <tr class="bg-white">
+              <td class="px-3 py-2.5 font-bold text-slate-900">Idle Cost</td>
+              <td class="px-3 py-2.5 text-slate-700">$0 idle on EMR Serverless (no warm pool), or lean warm pool for 15-min SLA.</td>
+              <td class="px-3 py-2.5 text-emerald-900 bg-emerald-50/40 font-medium"><strong>$0 when idle</strong> (Firehose &amp; Lambda bill strictly per GB / invocation).</td>
+            </tr>
+            <tr class="bg-white">
+              <td class="px-3 py-2.5 font-bold text-slate-900">Governance (FGAC)</td>
+              <td class="px-3 py-2.5 text-slate-700">AWS Glue Data Catalog + AWS Lake Formation (Row &amp; Column security).</td>
+              <td class="px-3 py-2.5 text-emerald-900 bg-emerald-50/40 font-medium"><strong>Identical</strong> — AWS Glue Data Catalog + AWS Lake Formation (Row &amp; Column security).</td>
+            </tr>
+            <tr class="bg-white">
+              <td class="px-3 py-2.5 font-bold text-slate-900">Report Builder Query Engine</td>
+              <td class="px-3 py-2.5 text-slate-700">Start with <strong>Athena</strong> (Result Reuse) &rarr; step up to <strong>Redshift Serverless</strong> for sub-2s concurrency.</td>
+              <td class="px-3 py-2.5 text-emerald-900 bg-emerald-50/40 font-medium"><strong>Same engine</strong> — queries Batch Gold + Real-Time Gold together via SQL with zero data silos.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const NODE_INFO = {
+        ddb: {
+          badge: 'Source System',
+          badgeClass: 'bg-blue-100 text-blue-800',
+          title: 'Amazon DynamoDB + Kinesis Data Streams (On-Demand)',
+          desc: 'Capturing DynamoDB changes into a native Kinesis Data Stream lets multiple independent consumers read the exact same CDC events without touching production read capacity.',
+          bullets: [
+            'Consumer 1 writes untouched raw JSON into Bronze S3 for audit and replay.',
+            'Consumer 2 feeds serverless Firehose + Lambda straight into Streaming Silver (Amazon S3 Tables).',
+            'If only 1–2 consumers exist, EventBridge Pipes can alternatively read DynamoDB Streams directly.'
+          ]
+        },
+        bronze: {
+          badge: 'Path A & Audit SoR',
+          badgeClass: 'bg-amber-100 text-amber-800',
+          title: 'Consumer 1: Bronze Raw S3 Bucket (Immutable Audit & Replay)',
+          desc: 'Stores untouched, nested DynamoDB CDC payloads (NewImage, OldImage, event types) per tenant bucket. Never exposed directly to Report Builder.',
+          bullets: [
+            'Provides lossless compliance history and disaster recovery for both Batch and Real-Time paths.',
+            'If Consumer 2 ever needs a schema fix or historical rebuild, run a one-off EMR Serverless backfill from Bronze into Silver.'
+          ]
+        },
+        'batch-compute': {
+          badge: 'Path A • 15-Min Micro-Batch',
+          badgeClass: 'bg-sky-100 text-sky-800',
+          title: 'Event-Driven Batch Compute (EMR Serverless / Glue)',
+          desc: 'Your standard compute-agnostic pipeline (S3 → SNS → Batch-Queue Lambda → EventBridge Scheduler) running PySpark Bronze→Silver transformations every 15 minutes.',
+          bullets: [
+            'Ideal for 80–90% of datasets that do not require sub-minute freshness.',
+            'Important: Disable this batch job for any specific table handled by Consumer 2 (Firehose) to avoid duplicate writes and Iceberg commit conflicts.'
+          ]
+        },
+        'batch-silver': {
+          badge: 'Path A • Batch Silver',
+          badgeClass: 'bg-slate-200 text-slate-800',
+          title: 'Batch Silver — Apache Iceberg',
+          desc: 'Cleansed, flattened, schema-enforced, deduplicated Iceberg tables updated on a 15-minute (or 2-hour) cadence.',
+          bullets: [
+            'Registered in AWS Glue Data Catalog and governed by AWS Lake Formation LF-Tags.',
+            'Joins cleanly with Streaming Silver tables in the Gold layer because both are open Apache Iceberg.'
+          ]
+        },
+        'batch-gold': {
+          badge: 'Path A • Batch Gold',
+          badgeClass: 'bg-amber-100 text-amber-800',
+          title: 'Batch Gold — Curated Iceberg Data Products',
+          desc: 'Denormalized, business-ready star schemas and multi-source aggregates (SMS, Email, Forms, HR, MDM) ready for Report Builder drag-and-drop.',
+          bullets: [
+            'Protected by AWS Lake Formation row-level tenant isolation and column-level PII masking.',
+            'Queried identically by Amazon Athena, Redshift Serverless, or Trino.'
+          ]
+        },
+        firehose: {
+          badge: 'Path B • Serverless Real-Time',
+          badgeClass: 'bg-emerald-100 text-emerald-800',
+          title: 'Consumer 2: Amazon Data Firehose + Lambda Flatten & Append',
+          desc: 'Fully serverless streaming delivery that buffers incoming DynamoDB CDC records (e.g., 60s), invokes a lightweight Lambda to unwrap DynamoDB JSON, and appends clean Parquet files directly to S3 Tables.',
+          bullets: [
+            'Costs $0 when no events arrive — unlike always-on Spark Structured Streaming or Flink clusters.',
+            'Flatten & Append avoids Iceberg delete-file overhead, keeping throughput high and compaction light.'
+          ]
+        },
+        'rt-silver': {
+          badge: 'Path B • Streaming Silver',
+          badgeClass: 'bg-teal-100 text-teal-800',
+          title: 'Streaming Silver — Amazon S3 Tables (Managed Iceberg V2)',
+          desc: 'Receives flattened append-only events from Firehose with tenant_id, primary key, event_type, and event_ts. Amazon S3 Tables automatically runs compaction, snapshot expiration, and orphan cleanup.',
+          bullets: [
+            'Eliminates the operational burden of scheduling manual small-file compaction on streaming tables.',
+            'Keep on Iceberg V2 so Amazon Athena, Redshift Serverless, and EMR Spark can all read it natively.'
+          ]
+        },
+        'rt-gold': {
+          badge: 'Path B • Real-Time Gold',
+          badgeClass: 'bg-amber-100 text-amber-800',
+          title: 'Current-State Gold View / Materialized View (30s–2m Freshness)',
+          desc: 'For immutable event tables, Streaming Silver is ready immediately. For mutable DynamoDB tables, this Gold View deduplicates to the latest row per primary key and filters out REMOVE tombstones.',
+          bullets: [
+            'Prevents double-counting updated records in Report Builder SUM/COUNT aggregations.',
+            'Start as a lightweight SQL View in Athena; upgrade to a Redshift Serverless Materialized View if table size or concurrency grows.'
+          ]
+        },
+        serving: {
+          badge: 'Unified Consumption',
+          badgeClass: 'bg-indigo-100 text-indigo-800',
+          title: 'Report Builder UI + Semantic Layer (Athena → Redshift Serverless)',
+          desc: 'End users drag and drop datasets across both Batch Gold and Real-Time Gold through one consistent Semantic/Query API — never touching Bronze or raw production DynamoDB.',
+          bullets: [
+            'Start with Amazon Athena (Query Result Reuse + Provisioned Capacity for predictable load).',
+            'Step up to Amazon Redshift Serverless on the exact same S3 Iceberg tables if interactive UI demands sub-2s high-concurrency slicing.'
+          ]
+        },
+        governance: {
+          badge: 'Unified Governance',
+          badgeClass: 'bg-amber-100 text-amber-800',
+          title: 'AWS Glue Data Catalog + AWS Lake Formation (Row & Column FGAC)',
+          desc: 'One unified governance plane covers both Batch Iceberg and Streaming Silver S3 Tables — applying tenant row filters and PII column masking consistently across every query engine.',
+          bullets: [
+            'Major advantage over querying OpenSearch or DynamoDB directly, where tenant security must be rebuilt separately.',
+            'Catalog metadata and lineage flow into DataHub automatically.'
+          ]
+        },
+        opensearch: {
+          badge: 'Separate Operational Store',
+          badgeClass: 'bg-slate-200 text-slate-800',
+          title: 'Amazon OpenSearch (Keep Separate From Report Builder SQL)',
+          desc: 'Great for sub-5-second full-text search, autocomplete, and operational troubleshooting on a single DynamoDB source — not designed for cross-source SQL joins or bulk Report Builder exports.',
+          bullets: [
+            'Does not enforce AWS Lake Formation row/column policies or join with SMS/Email/HR/MDM tables.',
+            'Keep OpenSearch for operational search widgets; use Lakehouse Silver/Gold for Report Builder.'
+          ]
+        }
+      };
+
+      const nodes = document.querySelectorAll('.svg-node');
+      const modeBtns = document.querySelectorAll('.mode-btn');
+      const batchEdges = document.querySelectorAll('.edge-batch');
+      const rtEdges = document.querySelectorAll('.edge-realtime');
+      const govEdges = document.querySelectorAll('.edge-gov');
+
+      function selectNode(key) {
+        nodes.forEach(n => n.classList.toggle('selected', n.getAttribute('data-node') === key));
+        const info = NODE_INFO[key];
+        if (!info) return;
+        const badge = document.getElementById('insp-badge');
+        badge.textContent = info.badge;
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold uppercase ' + info.badgeClass;
+        document.getElementById('insp-title').textContent = info.title;
+        document.getElementById('insp-desc').textContent = info.desc;
+        const ul = document.getElementById('insp-bullets');
+        ul.innerHTML = '';
+        info.bullets.forEach(b => {
+          const li = document.createElement('li');
+          li.textContent = b;
+          ul.appendChild(li);
+        });
+      }
+
+      nodes.forEach(n => {
+        n.addEventListener('click', () => selectNode(n.getAttribute('data-node')));
+      });
+
+      function setMode(mode) {
+        modeBtns.forEach(b => b.classList.toggle('active', b.getAttribute('data-mode') === mode));
+        nodes.forEach(n => {
+          const grp = n.getAttribute('data-group');
+          if (mode === 'all') {
+            n.classList.remove('dimmed');
+          } else if (mode === 'batch') {
+            n.classList.toggle('dimmed', grp !== 'batch' && grp !== 'shared');
+          } else if (mode === 'realtime') {
+            n.classList.toggle('dimmed', grp !== 'realtime' && grp !== 'shared' && n.getAttribute('data-node') !== 'bronze');
+          } else if (mode === 'gov') {
+            const govNodes = ['governance', 'batch-silver', 'batch-gold', 'rt-silver', 'rt-gold', 'serving'];
+            n.classList.toggle('dimmed', !govNodes.includes(n.getAttribute('data-node')));
+          }
+        });
+
+        batchEdges.forEach(e => e.classList.toggle('dimmed', mode === 'realtime' || mode === 'gov'));
+        rtEdges.forEach(e => e.classList.toggle('dimmed', mode === 'batch' || mode === 'gov'));
+        govEdges.forEach(e => e.classList.toggle('dimmed', mode === 'batch'));
+      }
+
+      modeBtns.forEach(b => {
+        b.addEventListener('click', () => setMode(b.getAttribute('data-mode')));
+      });
+
+      let animated = true;
+      const btnAnimate = document.getElementById('btn-animate');
+      btnAnimate.addEventListener('click', () => {
+        animated = !animated;
+        document.querySelectorAll('.edge-batch, .edge-realtime').forEach(e => {
+          e.classList.toggle('edge-animated', animated);
+        });
+        btnAnimate.textContent = animated ? '▶ Pause Flow' : '▶ Animate Flow';
+      });
+
+      selectNode('ddb');
+    })();
+  </script>
+</body>
+</html>
