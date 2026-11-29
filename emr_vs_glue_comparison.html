@@ -139,7 +139,7 @@
       <div class="card"><div class="k">Concurrency cap</div><div class="v">Per application</div><div class="d">Glue caps per job; EMR has no per-job or per-tenant cap.</div></div>
       <div class="card"><div class="k">Account capacity</div><div class="v">4,000 vCPU</div><div class="d">About 666 concurrent jobs of 6 vCPU. Glue: 2,000 concurrent runs.</div></div>
       <div class="card"><div class="k">Submission rate</div><div class="v">~1.6 / s</div><div class="d">Measured over 60 submissions. Documented 1/s, burst 25.</div></div>
-      <div class="card"><div class="k">Not supported on EMR</div><div class="v">2 gaps</div><div class="d">Per-job concurrency cap and job bookmarks. The concurrency cap exists, but at application level.</div></div>
+      <div class="card"><div class="k">Not supported on EMR</div><div class="v">3 gaps</div><div class="d">Per-job concurrency cap (exists at application level), job bookmarks, and a built-in PII detection transform (see section 6 for the EMR option).</div></div>
     </div>
   </section>
 
@@ -239,6 +239,18 @@
             <td class="center"><span class="badge yes">Yes</span><div class="tag">at application level, not per job</div></td>
           </tr>
           <tr data-support="no">
+            <th scope="row">Built-in PII detection transform inside the job</th>
+            <td>Detect PII / sensitive data detection (Glue Studio; detect, redact, hash)</td>
+            <td>No built-in transform in Spark or EMR Serverless</td>
+            <td class="center"><span class="badge no">No</span><div class="tag">see section 6</div></td>
+          </tr>
+          <tr data-support="yes">
+            <th scope="row">Automatic PII discovery that scales without job code</th>
+            <td>Runs inside the job; cost grows with job workers and rows scanned</td>
+            <td>Amazon Macie automated discovery on the S3 buckets (managed, independent of the job engine). Not tested here.</td>
+            <td class="center"><span class="badge yes">Yes</span><div class="tag">via Macie, see section 6</div></td>
+          </tr>
+          <tr data-support="no">
             <th scope="row">Job run defined in CloudFormation</th>
             <td>Job definition only (<code>AWS::Glue::Job</code>); runs started by API</td>
             <td>Application only (<code>AWS::EMRServerless::Application</code>); runs started by API</td>
@@ -306,8 +318,69 @@
         </tbody>
       </table>
     </div>
-    <p class="note">Submission time is added on top: 500 calls at the documented 1/s after a burst of 25 is about 8 min; at the measured 1.6/s about 5 min. The dispatcher needs a paced submit loop with backoff on <code>TooManyRequestsException</code>.
-      Hard ceiling for this job size: 4,000 / 6 &asymp; 666 concurrent jobs. More than 2,000 outstanding queued runs would exceed the queue limit (documented, not tested).</p>
+    <p class="note">Submission time is added on top: 500 calls at the documented 1/s after a burst of 25 is about 8 min; at the measured 1.6/s about 5 min. The dispatcher needs a paced submit loop with backoff on <code>TooManyRequestsException</code>.</p>
+
+    <div class="callout">
+      <strong>Is there a hard limit on how many jobs EMR Serverless can run?</strong>
+      There is no fixed "N jobs" cap, and there is no cluster to size. How many jobs run at once is decided by <strong>capacity</strong> (vCPU) and by <strong>settings you choose</strong>.
+      The rows in the table above are those settings, not limits of the service: the capacity you give the application and <code>maxConcurrentRuns</code> decide how many jobs run, and the rest wait in the queue.
+      A small number of limits are fixed ceilings, and a few others are account quotas you can ask AWS to raise. The table below separates them.
+    </div>
+
+    <div class="table-wrap" style="margin-top:16px">
+      <table>
+        <caption>Fixed ceiling, account quota, or your own setting?</caption>
+        <thead>
+          <tr>
+            <th scope="col">What limits the load</th>
+            <th scope="col">Kind</th>
+            <th scope="col">Value</th>
+            <th scope="col">Can it be raised?</th>
+            <th scope="col">Effect on the 500-tenant example</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Application <code>maximumCapacity</code> (vCPU, memory)</th>
+            <td><span class="badge yes">Your setting</span></td>
+            <td>You choose it. The POC uses 32 vCPU.</td>
+            <td>Yes, change the application at any time (up to the account quota below)</td>
+            <td>This is why the POC needs about 5 h: it is capped at 32 vCPU by choice, not by AWS</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>maxConcurrentRuns</code> per application</th>
+            <td><span class="badge yes">Your setting</span> within a fixed range</td>
+            <td>1 to 1,000, default 15</td>
+            <td>Value: yes. The upper end of 1,000 per application is the documented maximum; use more applications beyond that.</td>
+            <td>500 jobs fit under 1,000 in one application</td>
+          </tr>
+          <tr>
+            <th scope="row">Account vCPU quota</th>
+            <td><span class="badge no">AWS account quota</span></td>
+            <td>4,000 in this account (new accounts start at 16)</td>
+            <td>Yes, request an increase in Service Quotas (documented as adjustable)</td>
+            <td>500 jobs x 6 vCPU = 3,000, which fits under 4,000. 1,000 jobs x 6 vCPU = 6,000 would not fit all at once.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>StartJobRun</code> API rate</th>
+            <td><span class="badge no">AWS API throttle</span></td>
+            <td>1 per second, burst 25</td>
+            <td>Not a capacity limit. Pace submissions and retry on <code>TooManyRequestsException</code>.</td>
+            <td>Delays when jobs are submitted (5 to 8 min for 500), not how many can run</td>
+          </tr>
+          <tr>
+            <th scope="row">Queued runs per account</th>
+            <td><span class="badge no">Documented limit</span></td>
+            <td>2,000 (queue timeout 15 to 720 min)</td>
+            <td>Check Service Quotas for whether it can be raised; not verified here</td>
+            <td>500 queued runs fit; a burst of more than 2,000 waiting runs would not (not tested)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="note">What happens when demand is higher than capacity: extra runs wait in the queue and start as running jobs finish, so the cost is time, not failures. This was measured for the <code>maxConcurrentRuns</code> case (3 running, 57 queued, nothing failed). Waiting because the vCPU quota is exhausted was not tested.
+      Example of a ceiling worked out from the quota: 4,000 vCPU / 6 vCPU per job is about 666 jobs at once with today's quota. Smaller jobs, or a higher quota, raise that number.</p>
   </section>
 
   <section id="one-at-a-time">
@@ -485,19 +558,129 @@
     <p class="note">Conditions for the "no script change" claim: the script reads tenant, source and paths from run parameters; Spark, Iceberg and Glue catalog settings are passed by the adapter per backend; the provisioned cluster has the same Iceberg runtime and access to the same Glue catalog and S3 buckets; execution roles or instance profiles give the same table access. The adapter and the provisioned backends are not built or tested in this POC.</p>
   </section>
 
+  <section id="pii">
+    <h2>6. Automatic PII detection and scaling</h2>
+    <p class="sub">Not tested in this POC. Based on AWS documentation for Glue sensitive data detection and Amazon Macie. Glue detects inside the job; EMR Serverless has no equivalent transform, so detection moves to a managed service next to the job.</p>
+
+    <div class="table-wrap">
+      <table>
+        <caption>PII detection: Glue versus options for EMR Serverless</caption>
+        <thead>
+          <tr>
+            <th scope="col">Aspect</th>
+            <th scope="col">AWS Glue (Detect PII transform)</th>
+            <th scope="col">EMR Serverless: stable, easy option (Amazon Macie)</th>
+            <th scope="col">EMR Serverless: in-job option (Microsoft Presidio in Spark)</th>
+            <th scope="col" class="center">Supported in EMR Serverless?</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Built-in detect transform in the job</th>
+            <td>Yes, in Glue Studio visual jobs. Scripted use is documented under "sensitive data detection outside Glue Studio". An earlier POC in this account failed to import the Studio transform class in a hand-written Glue 4.0 script.</td>
+            <td>Not applicable: runs outside the job</td>
+            <td>Library you add yourself (open source, not an AWS service)</td>
+            <td class="center"><span class="badge no">No</span><div class="tag">no built-in transform</div></td>
+          </tr>
+          <tr>
+            <th scope="row">Predefined entity types</th>
+            <td>AWS-managed types grouped by category (Universal, HIPAA, Networking, many countries)</td>
+            <td>Macie managed data identifiers</td>
+            <td>Presidio built-in recognizers</td>
+            <td class="center"><span class="badge yes">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Custom patterns</th>
+            <td>Detection entities: regex plus optional context words</td>
+            <td>Macie custom data identifiers (regex, keywords, proximity)</td>
+            <td>Custom recognizers in Python</td>
+            <td class="center"><span class="badge yes">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Cheap column-level scan</th>
+            <td>"Detect fields containing PII": sample portion and detection threshold settings</td>
+            <td>Automated discovery: daily, samples representative objects per bucket</td>
+            <td>Sample rows yourself (<code>df.sample</code>) and run the analyser on the sample</td>
+            <td class="center"><span class="badge yes">Yes</span><div class="tag">object sampling, not row fraction</div></td>
+          </tr>
+          <tr>
+            <th scope="row">Full scan of every value</th>
+            <td>"Detect PII in each cell" scans all rows</td>
+            <td>One-time or scheduled discovery job over chosen buckets or prefixes</td>
+            <td>Pandas UDF over every row; scales with executors</td>
+            <td class="center"><span class="badge yes">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Mask, redact or hash in the pipeline</th>
+            <td>Built in: redact, partial redact, SHA-256 hash, with per-column overrides</td>
+            <td>No: detect and report only</td>
+            <td>Presidio anonymizer, or plain Spark functions (<code>sha2</code>, <code>regexp_replace</code>) on columns already known to be PII</td>
+            <td class="center"><span class="badge yes">Yes</span><div class="tag">manual wiring</div></td>
+          </tr>
+          <tr>
+            <th scope="row">How it scales</th>
+            <td>Inside the job: more rows and cells mean more worker time in the same job run</td>
+            <td>Managed service, separate from job runs and unaffected by EMR sizing</td>
+            <td>With executors, but the NLP model must be on every executor (custom image or packaged environment)</td>
+            <td class="center"><span class="badge yes">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Works after moving to provisioned EMR</th>
+            <td>Not applicable</td>
+            <td>Yes: it reads S3, not the engine</td>
+            <td>Yes, if the library is installed on the cluster</td>
+            <td class="center"><span class="badge yes">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Upkeep</th>
+            <td>AWS-managed</td>
+            <td>AWS-managed</td>
+            <td>You manage library and model versions</td>
+            <td class="center"><span class="badge yes">Yes</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout">
+      <strong>Recommended for EMR Serverless: Amazon Macie automated sensitive data discovery on the silver and raw buckets.</strong>
+      No change to the job script, no extra libraries, and it covers CSV and Parquet (both supported formats). It keeps working unchanged when a source moves to another application or to provisioned EMR (section 5).
+      Findings can be sent to EventBridge, where a Lambda could map them to Lake Formation tags (a design idea, not built).
+    </div>
+
+    <div class="table-wrap" style="margin-top:16px">
+      <table>
+        <caption>Limits of the Macie option</caption>
+        <thead>
+          <tr><th scope="col">Limit</th><th scope="col">Effect</th><th scope="col">Mitigation</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Detect only</th><td>No masking or redaction</td><td>Mask in the job with Spark functions on the columns Macie reports, or use the Presidio option</td></tr>
+          <tr><th scope="row">Sampling</th><td>Automated discovery evaluates the bucket inventory daily and analyses a sample of objects, so it is not a full scan of every value</td><td>Run a scoped discovery job for a complete scan of a bucket or prefix</td></tr>
+          <tr><th scope="row">General purpose buckets only</th><td>Macie analyses objects in general purpose buckets with supported storage classes. S3 table buckets are not general purpose buckets, so they are most likely not covered (inferred from the documented requirement; verify before relying on it).</td><td>Keep Iceberg data in general purpose buckets, as the POC does</td></tr>
+          <tr><th scope="row">Object level, not per job run</th><td>Detection happens on stored files, after the job has written them, not as a step in each run</td><td>Add a Presidio check in the job only for sources that must be checked before the write</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Cost: Glue detection adds to job DPU time. Macie is billed by the volume of data it inspects; use Macie pricing for the current rates before committing. Neither option has been priced or measured for this POC.</p>
+  </section>
+
   <section id="sources">
     <h2>Sources</h2>
     <ul class="sources">
       <li><a href="https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/endpoints-quotas.html">EMR Serverless endpoints and quotas</a></li>
       <li><a href="https://docs.aws.amazon.com/general/latest/gr/glue.html">AWS Glue endpoints and quotas</a></li>
       <li><a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-emrserverless-application.html">CloudFormation AWS::EMRServerless::Application</a></li>
+      <li><a href="https://docs.aws.amazon.com/glue/latest/dg/detect-PII.html">Glue: Detect and process sensitive data</a></li>
+      <li><a href="https://docs.aws.amazon.com/macie/latest/user/discovery-supported-storage.html">Macie: supported storage classes and formats</a></li>
+      <li><a href="https://docs.aws.amazon.com/macie/latest/user/discovery-asdd-account-manage.html">Macie: configuring automated sensitive data discovery</a></li>
       <li>Evidence files: <code>evidence/burst.json</code>, <code>evidence/cfn_concurrency.json</code>, <code>evidence/queue.json</code>, <code>evidence/tenants.json</code>, <code>evidence/warm.json</code></li>
     </ul>
   </section>
 
 </main>
 
-<footer>Generated from docs/emr_serverless_assessment.md (sections 10a-10d).</footer>
+<footer>Sections 1-4 from docs/emr_serverless_assessment.md (10a-10d). Section 5 is a design proposal. Section 6 is from AWS documentation and was not tested.</footer>
 
 <script>
   (function () {
