@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS Glue vs EMR Serverless - Comparison Report</title>
+<style>
+  :root {
+    --ink: #1b2430;
+    --muted: #5b6776;
+    --line: #d9dee5;
+    --head: #1f3a5f;
+    --head-ink: #ffffff;
+    --band: #f5f7fa;
+    --yes-bg: #e3f4e8;
+    --yes-ink: #17622e;
+    --no-bg: #fbe4e4;
+    --no-ink: #9b1c1c;
+    --accent: #2563a6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 15px/1.5 "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: #eef1f5;
+  }
+  header {
+    background: var(--head);
+    color: var(--head-ink);
+    padding: 28px 24px;
+  }
+  header h1 { margin: 0 0 6px; font-size: 26px; font-weight: 600; }
+  header p { margin: 0; color: #c9d6e8; max-width: 980px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 56px; }
+  section {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 20px 22px 22px;
+    margin-bottom: 22px;
+  }
+  h2 { margin: 0 0 4px; font-size: 20px; color: var(--head); }
+  h2 + .sub { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--band); }
+  .card .k { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .card .v { font-size: 22px; font-weight: 600; color: var(--head); margin: 2px 0; }
+  .card .d { font-size: 13px; color: var(--muted); }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; min-width: 760px; }
+  caption { text-align: left; padding: 0 0 8px; font-weight: 600; color: var(--muted); font-size: 13px; caption-side: top; }
+  th, td { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  thead th {
+    background: var(--head);
+    color: var(--head-ink);
+    font-weight: 600;
+    font-size: 13px;
+    position: sticky;
+    top: 0;
+    white-space: nowrap;
+  }
+  tbody tr:nth-child(even) { background: var(--band); }
+  tbody tr:hover { background: #eaf1fb; }
+  tbody th { font-weight: 600; width: 22%; background: transparent; }
+  td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.center, th.center { text-align: center; white-space: nowrap; }
+  tfoot td { font-size: 13px; color: var(--muted); background: #fff; border-bottom: 0; }
+
+  .badge {
+    display: inline-block;
+    min-width: 46px;
+    text-align: center;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .yes { background: var(--yes-bg); color: var(--yes-ink); }
+  .no  { background: var(--no-bg);  color: var(--no-ink); }
+  .tag { font-size: 12px; color: var(--muted); }
+  code { background: #eef1f5; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; align-items: center; }
+  .filters button {
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    padding: 5px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .filters .count { color: var(--muted); font-size: 13px; margin-left: 4px; }
+
+  .note { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+  .formula { background: var(--band); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; font-family: Consolas, monospace; font-size: 14px; margin: 0 0 14px; overflow-x: auto; }
+  ul.sources { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+  ul.sources a { color: var(--accent); }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding-bottom: 24px; }
+
+  @media print {
+    body { background: #fff; }
+    header { background: #fff; color: var(--ink); border-bottom: 2px solid var(--head); }
+    header p { color: var(--muted); }
+    section { border: 0; padding: 0; break-inside: avoid-page; }
+    thead th { position: static; background: #e8edf3; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .filters { display: none; }
+    .yes, .no { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AWS Glue vs Amazon EMR Serverless</h1>
+  <p>Comparison for running tenant-level bronze-to-silver Spark jobs (100-500 tenants) behind the event-driven pipeline.
+     Account 480399101976, us-east-1; EMR release emr-7.12.0 for the POC application.
+     Full write-up: <a href="emr_serverless_assessment.md" style="color:#fff">emr_serverless_assessment.md</a>; raw evidence in <code style="background:#2c4d7a;color:#fff">evidence/</code>.</p>
+</header>
+
+<main>
+
+  <section id="summary">
+    <h2>Summary</h2>
+    <p class="sub">The same unmodified bronze-to-silver job ran on EMR Serverless; only the dispatcher call changed.</p>
+    <div class="cards">
+      <div class="card"><div class="k">Concurrency cap</div><div class="v">Per application</div><div class="d">Glue caps per job; EMR has no per-job or per-tenant cap.</div></div>
+      <div class="card"><div class="k">Account capacity</div><div class="v">4,000 vCPU</div><div class="d">About 666 concurrent jobs of 6 vCPU. Glue: 2,000 concurrent runs.</div></div>
+      <div class="card"><div class="k">Submission rate</div><div class="v">~1.6 / s</div><div class="d">Measured over 60 submissions. Documented 1/s, burst 25.</div></div>
+      <div class="card"><div class="k">Not supported on EMR</div><div class="v">3 gaps</div><div class="d">Per-job concurrency cap, job bookmarks, native one-run-per-tenant guarantee.</div></div>
+    </div>
+  </section>
+
+  <section id="capabilities">
+    <h2>1. Capability comparison</h2>
+    <p class="sub">The last column answers: can EMR Serverless do this?</p>
+
+    <div class="filters" role="group" aria-label="Filter by support">
+      <button type="button" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" data-filter="yes" aria-pressed="false">Supported (Yes)</button>
+      <button type="button" data-filter="no" aria-pressed="false">Not supported (No)</button>
+      <span class="count" id="cap-count"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table id="cap-table">
+        <caption>Glue and EMR Serverless features relevant to tenant-level jobs</caption>
+        <thead>
+          <tr>
+            <th scope="col">Capability / limit</th>
+            <th scope="col">AWS Glue</th>
+            <th scope="col">EMR Serverless</th>
+            <th scope="col" class="center">Supported in EMR Serverless?</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-support="no">
+            <th scope="row">Cap on concurrent runs of one job definition</th>
+            <td>Job property <code>MaxConcurrentRuns</code> (default 1)</td>
+            <td>None per job. The cap is per <strong>application</strong> (<code>maxConcurrentRuns</code>).</td>
+            <td class="center"><span class="badge no">No</span></td>
+          </tr>
+          <tr data-support="yes">
+            <th scope="row">Account-wide concurrency</th>
+            <td>2,000 concurrent job runs per account (4,000 per job)</td>
+            <td>4,000 vCPU concurrently in this account (about 666 jobs of 6 vCPU)</td>
+            <td class="center"><span class="badge yes">Yes</span><div class="tag">different unit: vCPU</div></td>
+          </tr>
+          <tr data-support="yes">
+            <th scope="row">Queue runs that exceed the cap</th>
+            <td>Job run queuing, up to 1,000 queued runs</td>
+            <td>Built in. Up to 2,000 queued; queue timeout 15-720 min (FIFO).</td>
+            <td class="center"><span class="badge yes">Yes</span></td>
+          </tr>
+          <tr data-support="yes">
+            <th scope="row">One definition per tenant</th>
+            <td>Up to 2,000 Glue jobs per account</td>
+            <td>No job object. One script with per-run parameters; optional application per tenant.</td>
+            <td class="center"><span class="badge yes">Yes</span><div class="tag">different model</div></td>
+          </tr>
+          <tr data-support="yes">
+            <th scope="row">Submission rate limit</th>
+            <td>Not verified</td>
+            <td><code>StartJobRun</code> 1/s, burst 25 (measured about 1.6/s sustained over 60 calls). Needs pacing and backoff.</td>
+            <td class="center"><span class="badge yes">Yes</span></td>
+          </tr>
+          <tr data-support="yes">
+            <th scope="row">Per-run parameters, tags, Spark conf</th>
+            <td>Yes</td>
+            <td>Yes, plus a different execution role per run (used for ABAC)</td>
+            <td class="center"><span class="badge yes">Yes</span></td>
+          </tr>
+          <tr data-support="yes">
+            <th scope="row">Retries</th>
+            <td><code>MaxRetries</code></td>
+            <td><code>retryPolicy.maxAttempts</code> (no backoff setting)</td>
+            <td class="center"><span class="badge yes">Yes</span></td>
+          </tr>
+          <tr data-support="yes">
+            <th scope="row">Execution timeout</th>
+            <td>Yes</td>
+            <td><code>executionTimeoutMinutes</code></td>
+            <td class="center"><span class="badge yes">Yes</span></td>
+          </tr>
+          <tr data-support="yes">
+            <th scope="row">Worker sizing</th>
+            <td>Worker types (G.1X, G.2X, ...) and worker count</td>
+            <td>Any cores/memory for driver and executors, executor count, dynamic allocation</td>
+            <td class="center"><span class="badge yes">Yes</span><div class="tag">different model</div></td>
+          </tr>
+          <tr data-support="yes">
+            <th scope="row">Pre-warmed capacity</th>
+            <td>Not a Glue concept</td>
+            <td>Initial capacity: about 8 s, then under 1 s, to reach RUNNING (billed while idle)</td>
+            <td class="center"><span class="badge yes">Yes</span></td>
+          </tr>
+          <tr data-support="no">
+            <th scope="row">Job bookmarks</th>
+            <td>Yes</td>
+            <td>No built-in equivalent. The POC job uses its own <code>drop_already_loaded_files</code>.</td>
+            <td class="center"><span class="badge no">No</span></td>
+          </tr>
+          <tr data-support="no">
+            <th scope="row">Strict one-run-per-tenant guarantee</th>
+            <td><code>MaxConcurrentRuns=1</code> on a per-tenant job</td>
+            <td>Not native. Use an application per tenant (<code>maxConcurrentRuns=1</code>), or a lock / dispatcher guard.</td>
+            <td class="center"><span class="badge no">No</span></td>
+          </tr>
+          <tr data-support="no">
+            <th scope="row">Job run defined in CloudFormation</th>
+            <td>Job definition only (<code>AWS::Glue::Job</code>); runs started by API</td>
+            <td>Application only (<code>AWS::EMRServerless::Application</code>); runs started by API</td>
+            <td class="center"><span class="badge no">No</span><div class="tag">runs are API-only on both</div></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr><td colspan="4">Glue figures: AWS General Reference quotas for us-east-1 and Glue job properties. EMR figures: measured in this account or from EMR Serverless documentation.</td></tr>
+        </tfoot>
+      </table>
+    </div>
+  </section>
+
+  <section id="limits">
+    <h2>2. Limits that decide concurrency on EMR Serverless</h2>
+    <p class="sub">Effective concurrency is the smallest of these three:</p>
+    <div class="formula">concurrent jobs = min( maxConcurrentRuns , floor(app max vCPU / vCPU per job) , floor(account vCPU quota / vCPU per job) )</div>
+
+    <div class="table-wrap">
+      <table>
+        <caption>EMR Serverless limits</caption>
+        <thead>
+          <tr><th scope="col">Limit</th><th scope="col">Value</th><th scope="col">Basis</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><code>StartJobRun</code> rate</th><td>1 per second, burst 25 (account / region)</td><td>Documented. Measured: 60 submissions, 58 accepted in 37 s, 2 throttled (<code>TooManyRequestsException</code>) and accepted about 3 s later on retry.</td></tr>
+          <tr><th scope="row">Active runs per application</th><td><code>maxConcurrentRuns</code> 1-1000, default 15</td><td>Documented</td></tr>
+          <tr><th scope="row">Queued runs</th><td>2,000 per account; timeout 15-720 min</td><td>Documented</td></tr>
+          <tr><th scope="row">vCPU in use at once</th><td>4,000 in this account (new accounts start at 16; adjustable)</td><td>Service Quotas (measured) and documentation. Also capped by the application's <code>maximumCapacity</code>.</td></tr>
+          <tr><th scope="row"><code>GetJobRun</code> rate</th><td>10 per second, burst 50</td><td>Documented</td></tr>
+          <tr><th scope="row">Cold start</th><td>60-90 s from submit to RUNNING</td><td>Measured (stopped application, no warm pool)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Measured burst: an application with <code>maxConcurrentRuns=3</code> and 60 jobs submitted at once showed 3 PENDING/running and 57 QUEUED right after submission; nothing failed.</p>
+  </section>
+
+  <section id="example">
+    <h2>3. Worked example: 500 tenants fire the real job at the same moment</h2>
+    <p class="sub">6 vCPU per job (2-core driver + 2 x 2-core executors), about 3 minutes per job slot (60-90 s start + 95-120 s run), one shared application. Estimates from single-job measurements, not a load test.</p>
+
+    <div class="table-wrap">
+      <table>
+        <caption>Time to finish 500 jobs by application settings</caption>
+        <thead>
+          <tr>
+            <th scope="col">Application settings</th>
+            <th scope="col" class="num">Jobs running at once</th>
+            <th scope="col" class="num">vCPU in use</th>
+            <th scope="col" class="num">Waves of jobs</th>
+            <th scope="col">Time to finish all 500</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">POC today: <code>maximumCapacity</code> 32 vCPU</th><td class="num">5 (capacity bound)</td><td class="num">30</td><td class="num">100</td><td>about 5 h</td></tr>
+          <tr><th scope="row"><code>maxConcurrentRuns</code> 15 (default), capacity 90 vCPU</th><td class="num">15</td><td class="num">90</td><td class="num">34</td><td>about 1.7 h</td></tr>
+          <tr><th scope="row"><code>maxConcurrentRuns</code> 100, capacity 600 vCPU</th><td class="num">100</td><td class="num">600</td><td class="num">5</td><td>about 15 min</td></tr>
+          <tr><th scope="row"><code>maxConcurrentRuns</code> 500, capacity 3,000 vCPU (below the 4,000 quota)</th><td class="num">500</td><td class="num">3,000</td><td class="num">1</td><td>about 3 min plus submission time</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Submission time is added on top: 500 calls at the documented 1/s after a burst of 25 is about 8 min; at the measured 1.6/s about 5 min. The dispatcher needs a paced submit loop with backoff on <code>TooManyRequestsException</code>.
+      Hard ceiling for this job size: 4,000 / 6 &asymp; 666 concurrent jobs. More than 2,000 outstanding queued runs would exceed the queue limit (documented, not tested).</p>
+  </section>
+
+  <section id="one-at-a-time">
+    <h2>4. Forcing at most one run at a time</h2>
+    <p class="sub">Tested on an application created entirely from CloudFormation with <code>MaxConcurrentRuns: 1</code>: three jobs submitted together never overlapped (1 running, 2 queued at every sample) and all succeeded in sequence.</p>
+
+    <div class="table-wrap">
+      <table>
+        <caption>Options for serialising runs</caption>
+        <thead>
+          <tr><th scope="col">Goal</th><th scope="col">Approach</th><th scope="col" class="center">At most 1 guaranteed?</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Serialise everything in an application</th><td><code>MaxConcurrentRuns: 1</code> on that application (also serialises all other jobs in it)</td><td class="center"><span class="badge yes">Yes</span></td></tr>
+          <tr><th scope="row">One run per tenant, tenants in parallel</th><td>One application per tenant with <code>MaxConcurrentRuns: 1</code> (idle apps cost nothing; each has its own cold start; check application quota before 500 apps)</td><td class="center"><span class="badge yes">Yes</span></td></tr>
+          <tr><th scope="row">Same, one shared application</th><td>Dispatcher guard: <code>list-job-runs</code> for active states, match on tenant tag</td><td class="center"><span class="badge no">No</span><div class="tag">race between dispatchers</div></td></tr>
+          <tr><th scope="row">Same, strict</th><td>Step Functions per tenant plus a lock (for example a DynamoDB conditional write)</td><td class="center"><span class="badge yes">Yes</span></td></tr>
+          <tr><th scope="row">Safety net only</th><td>Iceberg optimistic concurrency (conflicting commit fails) plus <code>retryPolicy</code></td><td class="center"><span class="badge no">No</span><div class="tag">protects data, not scheduling</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="sources">
+    <h2>Sources</h2>
+    <ul class="sources">
+      <li><a href="https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/endpoints-quotas.html">EMR Serverless endpoints and quotas</a></li>
+      <li><a href="https://docs.aws.amazon.com/general/latest/gr/glue.html">AWS Glue endpoints and quotas</a></li>
+      <li><a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-emrserverless-application.html">CloudFormation AWS::EMRServerless::Application</a></li>
+      <li>Evidence files: <code>evidence/burst.json</code>, <code>evidence/cfn_concurrency.json</code>, <code>evidence/queue.json</code>, <code>evidence/tenants.json</code>, <code>evidence/warm.json</code></li>
+    </ul>
+  </section>
+
+</main>
+
+<footer>Generated from docs/emr_serverless_assessment.md (sections 10a-10d).</footer>
+
+<script>
+  (function () {
+    var buttons = document.querySelectorAll('.filters button');
+    var rows = document.querySelectorAll('#cap-table tbody tr');
+    var count = document.getElementById('cap-count');
+
+    function apply(filter) {
+      var shown = 0;
+      rows.forEach(function (row) {
+        var show = filter === 'all' || row.getAttribute('data-support') === filter;
+        row.style.display = show ? '' : 'none';
+        if (show) { shown++; }
+      });
+      count.textContent = shown + ' of ' + rows.length + ' rows';
+      buttons.forEach(function (b) {
+        b.setAttribute('aria-pressed', b.getAttribute('data-filter') === filter ? 'true' : 'false');
+      });
+    }
+
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () { apply(b.getAttribute('data-filter')); });
+    });
+    apply('all');
+  })();
+</script>
+</body>
+</html>
