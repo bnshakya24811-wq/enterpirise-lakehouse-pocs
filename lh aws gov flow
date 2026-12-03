@@ -1,0 +1,1538 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS Lakehouse Data Governance Framework (Option 1)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            aws: {
+              squid: '#232F3E',
+              dark: '#0F172A',
+              orange: '#FF9900',
+              amber: '#EC7211',
+              teal: '#00A1C9',
+              purple: '#8C4FFF',
+              pink: '#E7157B',
+              green: '#3F8624',
+              blue: '#3B48CC',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    code, pre {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .svg-container {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .nav-link.active {
+      background-color: rgba(255, 153, 0, 0.14);
+      color: #FF9900;
+      border-left: 3px solid #FF9900;
+    }
+    .tab-btn.active {
+      background-color: #232F3E;
+      color: #FFFFFF;
+      border-color: #232F3E;
+    }
+    @media print {
+      aside, #mobile-header, .no-print {
+        display: none !important;
+      }
+      main {
+        margin-left: 0 !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+      .scenario-panel {
+        display: block !important;
+        page-break-inside: avoid;
+        margin-bottom: 1.5rem;
+      }
+      .card {
+        box-shadow: none !important;
+        border: 1px solid #CBD5E1 !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased text-slate-800">
+
+  <!-- Mobile Top Bar -->
+  <header id="mobile-header" class="lg:hidden sticky top-0 z-40 bg-aws-squid text-white px-4 py-3 flex items-center justify-between shadow-md">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-aws-orange flex items-center justify-center font-bold text-aws-squid text-sm">LF</div>
+      <div>
+        <div class="font-bold text-sm leading-tight">AWS Lakehouse Governance</div>
+        <div class="text-[11px] text-slate-300">Option 1 Architecture</div>
+      </div>
+    </div>
+    <button id="menu-toggle" class="p-2 rounded-lg bg-slate-700/60 hover:bg-slate-700 text-white focus:outline-none" aria-label="Toggle Navigation">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+      </svg>
+    </button>
+  </header>
+
+  <!-- Mobile Drawer Overlay -->
+  <div id="mobile-overlay" class="fixed inset-0 bg-slate-900/60 z-40 hidden lg:hidden"></div>
+
+  <div class="flex min-h-screen">
+    <!-- Sticky Left Sidebar Navigation -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-aws-squid text-slate-200 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shadow-xl shrink-0">
+      <div class="overflow-y-auto flex-1">
+        <!-- Brand Header -->
+        <div class="p-5 border-b border-slate-700/70">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-aws-orange to-aws-amber flex items-center justify-center shadow-md shrink-0">
+              <svg class="w-6 h-6 text-aws-squid" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4v5c0 5.25-3.5 9.75-8 11-4.5-1.25-8-5.75-8-11V7l8-4z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>
+              </svg>
+            </div>
+            <div>
+              <h1 class="font-bold text-white text-sm leading-snug">AWS Lakehouse Governance</h1>
+              <span class="inline-block mt-0.5 text-[11px] font-semibold px-2 py-0.5 rounded bg-aws-orange/20 text-aws-orange">Option 1 • Production Spec</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav class="p-3 space-y-1 text-sm">
+          <div class="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Architecture</div>
+          <a href="#executive-summary" class="nav-link block px-3 py-2 rounded-lg hover:bg-slate-800/80 transition">1. Executive Summary</a>
+          <a href="#architecture-diagram" class="nav-link block px-3 py-2 rounded-lg hover:bg-slate-800/80 transition">2. End-to-End SVG Pipeline</a>
+          <a href="#scanner-options" class="nav-link block px-3 py-2 rounded-lg hover:bg-slate-800/80 transition">3. Scanner Options (1 vs 2)</a>
+
+          <div class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Taxonomy & Access</div>
+          <a href="#taxonomy" class="nav-link block px-3 py-2 rounded-lg hover:bg-slate-800/80 transition">4. 6-Tag LF-TBAC & Matrices</a>
+          <a href="#scenarios" class="nav-link block px-3 py-2 rounded-lg hover:bg-slate-800/80 transition">5. Interactive Walkthroughs</a>
+
+          <div class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">State & Operations</div>
+          <a href="#dynamodb-registry" class="nav-link block px-3 py-2 rounded-lg hover:bg-slate-800/80 transition">6. DynamoDB State Registry</a>
+          <a href="#nested-precheck" class="nav-link block px-3 py-2 rounded-lg hover:bg-slate-800/80 transition">7. 3-Stage Nested Pre-Check</a>
+          <a href="#scaling-quotas" class="nav-link block px-3 py-2 rounded-lg hover:bg-slate-800/80 transition">8. Multi-Tenant AWS Quotas</a>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer Actions -->
+      <div class="p-4 border-t border-slate-700/70 bg-slate-900/40 space-y-2 no-print">
+        <button onclick="window.print()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-aws-orange hover:bg-amber-500 text-aws-squid font-semibold text-xs transition shadow">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/>
+          </svg>
+          Print / Save as PDF
+        </button>
+        <div class="text-[11px] text-slate-400 text-center">Multi-Tenant Scale: 100–500+ Tenants</div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 min-w-0 px-4 sm:px-8 lg:px-12 py-8 max-w-7xl mx-auto space-y-12">
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 1: HEADER & EXECUTIVE SUMMARY                                 -->
+      <!-- ===================================================================== -->
+      <section id="executive-summary" class="scroll-mt-8">
+        <div class="bg-gradient-to-br from-aws-squid via-slate-900 to-slate-800 text-white rounded-2xl p-6 sm:p-10 shadow-xl border border-slate-700/50 relative overflow-hidden">
+          <div class="relative z-10">
+            <div class="flex flex-wrap items-center gap-2 mb-4">
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-aws-orange text-aws-squid">Production Architecture</span>
+              <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-700/80 text-slate-200 border border-slate-600">AWS Lake Formation (LF-TBAC)</span>
+              <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-700/80 text-slate-200 border border-slate-600">Apache Iceberg</span>
+              <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-700/80 text-slate-200 border border-slate-600">100–500+ Tenants</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+              AWS Lakehouse Data Governance Framework <span class="text-aws-orange">(Option 1)</span>
+            </h1>
+            <p class="mt-3 text-slate-300 text-sm sm:text-base max-w-3xl leading-relaxed">
+              An automated, zero-trust data governance and sensitive data classification architecture for high-scale multi-tenant AWS Lakehouses. Decouples per-tenant event-driven ingestion from an account-wide post-ETL Governance Control Plane—guaranteeing fail-closed, column-level default-deny without taxing recurring ETL micro-batches.
+            </p>
+
+            <!-- Architectural Badges -->
+            <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-3">
+                <div class="text-[11px] uppercase tracking-wider text-aws-orange font-semibold">Catalog Layout</div>
+                <div class="text-sm font-bold text-white mt-0.5">Shared DB / Layer</div>
+                <div class="text-xs text-slate-400 mt-0.5"><code class="text-teal-300">silver_db</code>, <code class="text-teal-300">gold_db</code></div>
+              </div>
+              <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-3">
+                <div class="text-[11px] uppercase tracking-wider text-aws-orange font-semibold">Access Model</div>
+                <div class="text-sm font-bold text-white mt-0.5">6-Tag LF-TBAC</div>
+                <div class="text-xs text-slate-400 mt-0.5">Table domain + Col PII</div>
+              </div>
+              <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-3">
+                <div class="text-[11px] uppercase tracking-wider text-aws-orange font-semibold">Zero-Trust Lock</div>
+                <div class="text-sm font-bold text-white mt-0.5">Column Default-Deny</div>
+                <div class="text-xs text-slate-400 mt-0.5"><code class="text-pink-300">pii</code> strictly Column-Only</div>
+              </div>
+              <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-3">
+                <div class="text-[11px] uppercase tracking-wider text-aws-orange font-semibold">Event Routing</div>
+                <div class="text-sm font-bold text-white mt-0.5">1 Account-Wide Rule</div>
+                <div class="text-xs text-slate-400 mt-0.5"><code class="text-amber-300">prefix: "silver-etl-"</code></div>
+              </div>
+              <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-3">
+                <div class="text-[11px] uppercase tracking-wider text-aws-orange font-semibold">Drift Detection</div>
+                <div class="text-sm font-bold text-white mt-0.5">Iceberg Incremental</div>
+                <div class="text-xs text-slate-400 mt-0.5">Filter by <code class="text-sky-300">_ingested_at</code></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Medallion Layer Boundary -->
+        <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="card bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+            <div class="flex items-center gap-3 mb-3">
+              <span class="w-9 h-9 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-sm">BRZ</span>
+              <div>
+                <h2 class="font-bold text-slate-900 text-base">Raw / Bronze Layer (Plain S3 Files)</h2>
+                <p class="text-xs text-slate-500">Ingestion Landing Zone • Non-Iceberg</p>
+              </div>
+            </div>
+            <ul class="space-y-2 text-sm text-slate-600">
+              <li class="flex items-start gap-2"><span class="text-amber-600 font-bold">•</span><span><strong>Locked to ETL Service Roles Only:</strong> No analysts, data scientists, or BI tools ever query Bronze.</span></li>
+              <li class="flex items-start gap-2"><span class="text-amber-600 font-bold">•</span><span><strong>Zero PII Scanning on Bronze:</strong> Raw DynamoDB JSON and nested envelopes bypass <code class="text-xs bg-slate-100 px-1 py-0.5 rounded">EntityDetector</code> to prevent DPU waste and false positives.</span></li>
+              <li class="flex items-start gap-2"><span class="text-amber-600 font-bold">•</span><span><strong>Glue Bookmarks Supported:</strong> Plain S3 files allow native Glue Job Bookmarks for Bronze &rarr; Silver ETL.</span></li>
+            </ul>
+          </div>
+
+          <div class="card bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+            <div class="flex items-center gap-3 mb-3">
+              <span class="w-9 h-9 rounded-lg bg-sky-100 text-sky-800 flex items-center justify-center font-bold text-sm">SLV</span>
+              <div>
+                <h2 class="font-bold text-slate-900 text-base">Silver &amp; Gold Layers (Apache Iceberg)</h2>
+                <p class="text-xs text-slate-500">Governed Analytics Tables • Shared DB per Layer</p>
+              </div>
+            </div>
+            <ul class="space-y-2 text-sm text-slate-600">
+              <li class="flex items-start gap-2"><span class="text-sky-600 font-bold">•</span><span><strong>Full Lake Formation LF-TBAC:</strong> Global revocation of <code class="text-xs bg-slate-100 px-1 py-0.5 rounded">IAMAllowedPrincipals</code>; IAM-only access control disabled.</span></li>
+              <li class="flex items-start gap-2"><span class="text-sky-600 font-bold">•</span><span><strong>Post-ETL Governance Gate:</strong> Classification runs strictly after Silver Iceberg commits flatten schemas and write <code class="text-xs bg-slate-100 px-1 py-0.5 rounded">_ingested_at</code>.</span></li>
+              <li class="flex items-start gap-2"><span class="text-sky-600 font-bold">•</span><span><strong>Multi-Domain Coexistence:</strong> One shared <code class="text-xs bg-slate-100 px-1 py-0.5 rounded">silver_db</code> and <code class="text-xs bg-slate-100 px-1 py-0.5 rounded">gold_db</code>; tables segregated by <code class="text-xs bg-slate-100 px-1 py-0.5 rounded">source_domain</code> tag.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 2: SVG DIAGRAM 1 - END-TO-END ARCHITECTURE                    -->
+      <!-- ===================================================================== -->
+      <section id="architecture-diagram" class="scroll-mt-8">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-aws-amber">Section 2 • System Architecture</span>
+            <h2 class="text-2xl font-extrabold text-slate-900">End-to-End Event-Driven Ingestion &amp; Post-ETL Governance</h2>
+          </div>
+          <span class="text-xs text-slate-500">Scroll horizontally on smaller screens to inspect full SVG</span>
+        </div>
+
+        <div class="card bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200">
+          <div class="svg-container">
+            <svg viewBox="0 0 1520 820" class="w-full min-w-[1180px] h-auto" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+              <defs>
+                <!-- Arrowheads -->
+                <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                </marker>
+                <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#EA580C"/>
+                </marker>
+                <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED"/>
+                </marker>
+                <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"/>
+                </marker>
+                <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#16A34A"/>
+                </marker>
+                <marker id="arr-pink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#DB2777"/>
+                </marker>
+                <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+                  <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.07"/>
+                </filter>
+              </defs>
+
+              <!-- Background -->
+              <rect width="1520" height="820" rx="14" fill="#F8FAFC"/>
+
+              <!-- ==================== LANE 1: DATA PLANE ==================== -->
+              <rect x="18" y="18" width="1484" height="332" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+              <rect x="18" y="18" width="1484" height="36" rx="12" fill="#232F3E"/>
+              <rect x="18" y="42" width="1484" height="12" fill="#232F3E"/>
+              <text x="34" y="41" fill="#FFFFFF" font-size="13" font-weight="700">LANE 1: TENANT-LEVEL EVENT-DRIVEN INGESTION (DATA PLANE)</text>
+              <rect x="1098" y="25" width="388" height="22" rx="11" fill="#334155"/>
+              <text x="1292" y="40" text-anchor="middle" fill="#FF9900" font-size="11" font-weight="600">1 CloudFormation Stack / Tenant • MaxConcurrentRuns = 1</text>
+
+              <!-- Node: S3 Raw/Bronze -->
+              <g transform="translate(32, 130)" filter="url(#shadow)">
+                <rect width="116" height="100" rx="10" fill="#FFFFFF" stroke="#3F8624" stroke-width="1.5"/>
+                <rect x="38" y="10" width="40" height="40" rx="8" fill="#3F8624"/>
+                <path d="M48 20 L68 20 L65 40 L51 40 Z" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                <ellipse cx="58" cy="20" rx="10" ry="3" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                <text x="58" y="66" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700">Amazon S3</text>
+                <text x="58" y="80" text-anchor="middle" fill="#475569" font-size="9.2">Raw / Bronze</text>
+                <text x="58" y="92" text-anchor="middle" fill="#3F8624" font-size="8.2" font-weight="600">(Plain S3 • ETL Only)</text>
+              </g>
+
+              <!-- Arrow S3 -> SNS -->
+              <line x1="148" y1="180" x2="176" y2="180" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+
+              <!-- Node: SNS -->
+              <g transform="translate(180, 134)" filter="url(#shadow)">
+                <rect width="90" height="92" rx="10" fill="#FFFFFF" stroke="#E7157B" stroke-width="1.5"/>
+                <rect x="25" y="10" width="40" height="40" rx="8" fill="#E7157B"/>
+                <circle cx="37" cy="30" r="3.5" fill="#FFFFFF"/>
+                <circle cx="53" cy="22" r="3" fill="#FFFFFF"/>
+                <circle cx="53" cy="30" r="3" fill="#FFFFFF"/>
+                <circle cx="53" cy="38" r="3" fill="#FFFFFF"/>
+                <path d="M40 30 L50 22 M40 30 L50 30 M40 30 L50 38" stroke="#FFFFFF" stroke-width="1.6"/>
+                <text x="45" y="68" text-anchor="middle" fill="#0F172A" font-size="10.5" font-weight="700">Amazon SNS</text>
+                <text x="45" y="81" text-anchor="middle" fill="#64748B" font-size="9">Fan-Out Topic</text>
+              </g>
+
+              <!-- Fan-out Arrows SNS -> Batch SQS & Crawler SQS -->
+              <path d="M 270 165 L 290 165 L 290 108 L 306 108" fill="none" stroke="#DB2777" stroke-width="1.8" marker-end="url(#arr-pink)"/>
+              <path d="M 270 195 L 290 195 L 290 252 L 306 252" fill="none" stroke="#DB2777" stroke-width="1.8" marker-end="url(#arr-pink)"/>
+
+              <!-- Node: SQS Batch Queue -->
+              <g transform="translate(310, 68)" filter="url(#shadow)">
+                <rect width="98" height="80" rx="10" fill="#FFFFFF" stroke="#E7157B" stroke-width="1.5"/>
+                <rect x="31" y="8" width="36" height="36" rx="7" fill="#E7157B"/>
+                <rect x="38" y="18" width="6" height="16" rx="1" fill="#FFFFFF"/>
+                <rect x="46" y="18" width="6" height="16" rx="1" fill="#FFFFFF"/>
+                <rect x="54" y="18" width="6" height="16" rx="1" fill="#FFFFFF"/>
+                <text x="49" y="59" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="700">Amazon SQS</text>
+                <text x="49" y="71" text-anchor="middle" fill="#64748B" font-size="9">Batch Queue</text>
+              </g>
+
+              <!-- Node: SQS Crawler Queue -->
+              <g transform="translate(310, 212)" filter="url(#shadow)">
+                <rect width="98" height="80" rx="10" fill="#FFFFFF" stroke="#E7157B" stroke-width="1.5"/>
+                <rect x="31" y="8" width="36" height="36" rx="7" fill="#E7157B"/>
+                <rect x="38" y="18" width="6" height="16" rx="1" fill="#FFFFFF"/>
+                <rect x="46" y="18" width="6" height="16" rx="1" fill="#FFFFFF"/>
+                <rect x="54" y="18" width="6" height="16" rx="1" fill="#FFFFFF"/>
+                <text x="49" y="59" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="700">Amazon SQS</text>
+                <text x="49" y="71" text-anchor="middle" fill="#64748B" font-size="9">Crawler Queue</text>
+              </g>
+
+              <!-- Arrow Batch SQS -> Batch Lambda -->
+              <line x1="408" y1="108" x2="436" y2="108" stroke="#EA580C" stroke-width="1.8" marker-end="url(#arr-orange)"/>
+
+              <!-- Node: Batch Metadata & Scheduler Lambda -->
+              <g transform="translate(440, 62)" filter="url(#shadow)">
+                <rect width="136" height="92" rx="10" fill="#FFFFFF" stroke="#EC7211" stroke-width="1.5"/>
+                <rect x="50" y="8" width="36" height="36" rx="7" fill="#EC7211"/>
+                <path d="M61 36 L67 22 L64 17 M67 22 L74 36" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                <text x="68" y="57" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="700">AWS Lambda</text>
+                <text x="68" y="70" text-anchor="middle" fill="#475569" font-size="8.8">Tags Raw S3 Keys</text>
+                <text x="68" y="82" text-anchor="middle" fill="#475569" font-size="8.8">+ Creates Scheduler</text>
+              </g>
+
+              <!-- Arrow Batch Lambda -> Ephemeral Scheduler -->
+              <line x1="576" y1="108" x2="604" y2="108" stroke="#DB2777" stroke-width="1.8" marker-end="url(#arr-pink)"/>
+
+              <!-- Node: EventBridge Ephemeral Scheduler -->
+              <g transform="translate(608, 68)" filter="url(#shadow)">
+                <rect width="120" height="80" rx="10" fill="#FFFFFF" stroke="#E7157B" stroke-width="1.5"/>
+                <rect x="42" y="8" width="36" height="36" rx="7" fill="#E7157B"/>
+                <circle cx="60" cy="26" r="10" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                <path d="M60 20 L60 26 L65 29" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+                <text x="60" y="58" text-anchor="middle" fill="#0F172A" font-size="9.8" font-weight="700">EventBridge</text>
+                <text x="60" y="70" text-anchor="middle" fill="#64748B" font-size="8.8">Ephemeral Scheduler</text>
+              </g>
+
+              <!-- Glue Workflow Container (with Trigger -> Crawler -> Job Dispatcher) -->
+              <rect x="440" y="176" width="424" height="156" rx="10" fill="#F5F3FF" stroke="#8C4FFF" stroke-width="1.6" stroke-dasharray="6 3"/>
+              <text x="454" y="194" fill="#6D28D9" font-size="10.5" font-weight="700">AWS Glue Workflow (Per Tenant)</text>
+
+              <!-- Arrow Ephemeral Scheduler -> Glue Trigger -->
+              <path d="M 668 148 L 668 164 L 498 164 L 498 202" fill="none" stroke="#7C3AED" stroke-width="1.8" marker-end="url(#arr-purple)"/>
+
+              <!-- Node: Glue Trigger (in front of Crawler) -->
+              <g transform="translate(452, 206)" filter="url(#shadow)">
+                <rect width="92" height="106" rx="9" fill="#FFFFFF" stroke="#8C4FFF" stroke-width="1.5"/>
+                <rect x="28" y="8" width="36" height="36" rx="7" fill="#8C4FFF"/>
+                <!-- Trigger Play/Bolt Glyph -->
+                <polygon points="41,18 55,26 41,34" fill="#FFFFFF"/>
+                <text x="46" y="60" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="700">Glue Trigger</text>
+                <text x="46" y="73" text-anchor="middle" fill="#6D28D9" font-size="8.5" font-weight="600">(Start Trigger)</text>
+                <text x="46" y="86" text-anchor="middle" fill="#475569" font-size="8.5">Starts Crawler</text>
+                <text x="46" y="97" text-anchor="middle" fill="#475569" font-size="8.5">On Schedule</text>
+              </g>
+
+              <!-- Arrow Trigger -> Glue Crawler -->
+              <line x1="544" y1="259" x2="568" y2="259" stroke="#7C3AED" stroke-width="1.8" marker-end="url(#arr-purple)"/>
+
+              <!-- Arrow Crawler SQS -> Glue Crawler (routed cleanly underneath Trigger) -->
+              <path d="M 408 272 L 424 272 L 424 324 L 632 324 L 632 316" fill="none" stroke="#7C3AED" stroke-width="1.6" stroke-dasharray="4 2" marker-end="url(#arr-purple)"/>
+
+              <!-- Node: Glue Crawler -->
+              <g transform="translate(572, 206)" filter="url(#shadow)">
+                <rect width="120" height="106" rx="9" fill="#FFFFFF" stroke="#8C4FFF" stroke-width="1.5"/>
+                <rect x="42" y="8" width="36" height="36" rx="7" fill="#8C4FFF"/>
+                <circle cx="58" cy="24" r="7" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                <line x1="63" y1="29" x2="69" y2="35" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+                <text x="60" y="60" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="700">Glue Crawler</text>
+                <text x="60" y="73" text-anchor="middle" fill="#475569" font-size="8.5">Reads Crawler SQS</text>
+                <text x="60" y="85" text-anchor="middle" fill="#475569" font-size="8.5">Updates Bronze</text>
+                <text x="60" y="97" text-anchor="middle" fill="#6D28D9" font-size="8.5" font-weight="600">Glue Catalog</text>
+              </g>
+
+              <!-- Arrow Crawler -> Job Dispatcher -->
+              <line x1="692" y1="259" x2="716" y2="259" stroke="#7C3AED" stroke-width="1.8" marker-end="url(#arr-purple)"/>
+
+              <!-- Node: Glue PyShell Job Dispatcher -->
+              <g transform="translate(720, 206)" filter="url(#shadow)">
+                <rect width="132" height="106" rx="9" fill="#FFFFFF" stroke="#8C4FFF" stroke-width="1.5"/>
+                <rect x="48" y="8" width="36" height="36" rx="7" fill="#8C4FFF"/>
+                <path d="M59 21 L54 26 L59 31 M73 21 L78 26 L73 31 M68 19 L64 33" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+                <text x="66" y="60" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="700">Job Dispatcher</text>
+                <text x="66" y="73" text-anchor="middle" fill="#6D28D9" font-size="8.5" font-weight="600">(Glue PyShell)</text>
+                <text x="66" y="85" text-anchor="middle" fill="#475569" font-size="8.5">Reads Raw S3 Tags</text>
+                <text x="66" y="97" text-anchor="middle" fill="#475569" font-size="8.5">Triggers Active ETL</text>
+              </g>
+
+              <!-- Arrow Dispatcher -> Glue Spark ETL -->
+              <line x1="852" y1="259" x2="900" y2="259" stroke="#7C3AED" stroke-width="2" marker-end="url(#arr-purple)"/>
+
+              <!-- Node: Glue Spark Bronze -> Silver ETL (centerX = 984) -->
+              <g transform="translate(904, 198)" filter="url(#shadow)">
+                <rect width="160" height="124" rx="10" fill="#FFFFFF" stroke="#8C4FFF" stroke-width="2"/>
+                <rect x="60" y="10" width="40" height="40" rx="8" fill="#8C4FFF"/>
+                <path d="M82 18 L73 31 L80 31 L78 42 L88 28 L81 28 Z" fill="#FFFFFF"/>
+                <text x="80" y="67" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700">AWS Glue Spark</text>
+                <text x="80" y="81" text-anchor="middle" fill="#6D28D9" font-size="9.5" font-weight="600">Bronze &rarr; Silver ETL</text>
+                <text x="80" y="96" text-anchor="middle" fill="#475569" font-size="9">Flattens JSON/Structs</text>
+                <text x="80" y="109" text-anchor="middle" fill="#475569" font-size="9">Stamps _ingested_at</text>
+              </g>
+
+              <!-- Arrow Spark ETL -> Silver Database -->
+              <line x1="1064" y1="260" x2="1112" y2="260" stroke="#0284C7" stroke-width="2" marker-end="url(#arr-blue)"/>
+
+              <!-- Node: Silver Database -->
+              <g transform="translate(1116, 198)" filter="url(#shadow)">
+                <rect width="176" height="124" rx="10" fill="#FFFFFF" stroke="#00A1C9" stroke-width="2"/>
+                <rect x="68" y="10" width="40" height="40" rx="8" fill="#00A1C9"/>
+                <!-- Database Cylinder Glyph -->
+                <ellipse cx="88" cy="21" rx="10" ry="3.5" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                <path d="M78 21 V39 A10 3.5 0 0 0 98 39 V21" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                <path d="M78 30 A10 3.5 0 0 0 98 30" fill="none" stroke="#FFFFFF" stroke-width="1.5"/>
+                <text x="88" y="67" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="800">Silver Database</text>
+                <text x="88" y="81" text-anchor="middle" fill="#0284C7" font-size="9.5" font-weight="600">Shared silver_db</text>
+                <text x="88" y="96" text-anchor="middle" fill="#475569" font-size="9">Multi-Domain Tables</text>
+                <text x="88" y="110" text-anchor="middle" fill="#DC2626" font-size="9" font-weight="700">Default-Deny Until Tagged</text>
+              </g>
+
+              <!-- Consumer Access Callout on far right of Lane 1 -->
+              <g transform="translate(1324, 206)">
+                <rect width="160" height="108" rx="10" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.3" stroke-dasharray="4 3"/>
+                <text x="80" y="28" text-anchor="middle" fill="#334155" font-size="10.5" font-weight="700">BI &amp; Analysts</text>
+                <text x="80" y="46" text-anchor="middle" fill="#64748B" font-size="9">Athena / Redshift</text>
+                <rect x="16" y="58" width="128" height="36" rx="6" fill="#EFF6FF" stroke="#BFDBFE"/>
+                <text x="80" y="73" text-anchor="middle" fill="#1D4ED8" font-size="8.8" font-weight="700">Governed Strictly by</text>
+                <text x="80" y="86" text-anchor="middle" fill="#1E3A8A" font-size="8.8" font-weight="700">Lake Formation LF-TBAC</text>
+              </g>
+              <line x1="1324" y1="260" x2="1296" y2="260" stroke="#64748B" stroke-width="1.6" stroke-dasharray="3 3" marker-end="url(#arr-slate)"/>
+
+              <!-- ==================== PERPENDICULAR EVENT TRIGGER ==================== -->
+              <!-- Drops straight down at x=984 from Glue Spark ETL into EventBridge Rule -->
+              <line x1="984" y1="322" x2="984" y2="434" stroke="#DB2777" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arr-pink)"/>
+              <rect x="996" y="362" width="286" height="24" rx="12" fill="#FDF2F8" stroke="#F472B6" stroke-width="1.2"/>
+              <text x="1139" y="378" text-anchor="middle" fill="#BE185D" font-size="10.5" font-weight="700">Event: Glue Job State Change = "SUCCEEDED"</text>
+
+              <!-- ==================== BOTTOM-RIGHT TOP: SHARED ACROSS ALL TENANTS ==================== -->
+              <rect x="894" y="398" width="608" height="174" rx="12" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+              <rect x="894" y="398" width="608" height="30" rx="12" fill="#0F172A"/>
+              <rect x="894" y="418" width="608" height="10" fill="#0F172A"/>
+              <text x="910" y="418" fill="#38BDF8" font-size="11.5" font-weight="800">SHARED ACROSS ALL TENANTS (ACCOUNT-LEVEL CONTROL PLANE)</text>
+
+              <!-- Node: 1 EventBridge Rule (centerX = 984, directly perpendicular under Spark ETL!) -->
+              <g transform="translate(910, 440)" filter="url(#shadow)">
+                <rect width="148" height="108" rx="10" fill="#FFFFFF" stroke="#E7157B" stroke-width="2"/>
+                <rect x="54" y="10" width="40" height="40" rx="8" fill="#E7157B"/>
+                <circle cx="74" cy="30" r="5" fill="#FFFFFF"/>
+                <circle cx="62" cy="22" r="3" fill="#FFFFFF"/>
+                <circle cx="86" cy="22" r="3" fill="#FFFFFF"/>
+                <circle cx="62" cy="38" r="3" fill="#FFFFFF"/>
+                <circle cx="86" cy="38" r="3" fill="#FFFFFF"/>
+                <path d="M64 23 L70 28 M84 23 L78 28 M64 37 L70 32 M84 37 L78 32" stroke="#FFFFFF" stroke-width="1.6"/>
+                <text x="74" y="67" text-anchor="middle" fill="#0F172A" font-size="10.5" font-weight="700">1 EventBridge Rule</text>
+                <text x="74" y="81" text-anchor="middle" fill="#BE185D" font-size="9.5" font-weight="700">prefix: "silver-etl"</text>
+                <text x="74" y="95" text-anchor="middle" fill="#64748B" font-size="8.8">Shared Catch-All</text>
+              </g>
+
+              <!-- Arrow EventBridge -> Governance Gate Lambda -->
+              <line x1="1058" y1="494" x2="1086" y2="494" stroke="#EA580C" stroke-width="2" marker-end="url(#arr-orange)"/>
+
+              <!-- Node: Governance Gate Lambda -->
+              <g transform="translate(1090, 440)" filter="url(#shadow)">
+                <rect width="152" height="108" rx="10" fill="#FFFFFF" stroke="#EC7211" stroke-width="2"/>
+                <rect x="56" y="10" width="40" height="40" rx="8" fill="#EC7211"/>
+                <path d="M69 40 L75 24 L72 19 M75 24 L83 40" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <text x="76" y="67" text-anchor="middle" fill="#0F172A" font-size="10.5" font-weight="700">Governance Gate</text>
+                <text x="76" y="81" text-anchor="middle" fill="#0F172A" font-size="10.5" font-weight="700">Lambda</text>
+                <text x="76" y="96" text-anchor="middle" fill="#475569" font-size="8.8">Checks Catalog &amp; DDB</text>
+              </g>
+
+              <!-- Arrow Gate Lambda -> Decision Diamond -->
+              <line x1="1242" y1="494" x2="1270" y2="494" stroke="#475569" stroke-width="2" marker-end="url(#arr-slate)"/>
+
+              <!-- Decision Diamond -->
+              <g transform="translate(1274, 444)" filter="url(#shadow)">
+                <polygon points="64,0 128,50 64,100 0,50" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+                <text x="64" y="40" text-anchor="middle" fill="#92400E" font-size="9.5" font-weight="700">New Table,</text>
+                <text x="64" y="53" text-anchor="middle" fill="#92400E" font-size="9.5" font-weight="700">New Col, or</text>
+                <text x="64" y="66" text-anchor="middle" fill="#92400E" font-size="9.5" font-weight="700">Drift &ge; N d?</text>
+              </g>
+
+              <!-- Path A: NO -> EXIT -->
+              <line x1="1402" y1="494" x2="1422" y2="494" stroke="#16A34A" stroke-width="2" marker-end="url(#arr-green)"/>
+              <text x="1412" y="486" text-anchor="middle" fill="#166534" font-size="8.5" font-weight="800">NO</text>
+              <g transform="translate(1426, 456)" filter="url(#shadow)">
+                <rect width="66" height="76" rx="9" fill="#F0FDF4" stroke="#16A34A" stroke-width="1.8"/>
+                <text x="33" y="28" text-anchor="middle" fill="#166534" font-size="10.5" font-weight="800">EXIT</text>
+                <text x="33" y="44" text-anchor="middle" fill="#15803D" font-size="8.8">&lt; 1 sec</text>
+                <text x="33" y="57" text-anchor="middle" fill="#15803D" font-size="8.8">~$0.00</text>
+                <text x="33" y="69" text-anchor="middle" fill="#475569" font-size="7.5">(90%+ runs)</text>
+              </g>
+
+              <!-- Path B: YES -> Outside Glue PII Scanner -->
+              <path d="M 1338 544 L 1338 594 L 1082 594 L 1082 612" fill="none" stroke="#7C3AED" stroke-width="2.2" marker-end="url(#arr-purple)"/>
+              <rect x="1282" y="583" width="44" height="18" rx="4" fill="#EDE9FE"/>
+              <text x="1304" y="596" text-anchor="middle" fill="#6D28D9" font-size="9.5" font-weight="800">YES</text>
+
+              <!-- ==================== BOTTOM-RIGHT BOTTOM: OUTSIDE SHARED BOX (PII SCANNER + LF) ==================== -->
+              <!-- Outside Container: Glue PII Scanner (Decision Point: Option 1 or Option 2) -->
+              <g transform="translate(894, 616)" filter="url(#shadow)">
+                <rect width="376" height="184" rx="12" fill="#FFFFFF" stroke="#F97316" stroke-width="2.2" stroke-dasharray="7 3"/>
+                <rect x="14" y="14" width="42" height="42" rx="8" fill="#8C4FFF"/>
+                <path d="M35 22 L46 26 V34 C46 41 41 46 35 48 C29 46 24 41 24 34 V26 Z" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                <path d="M31 35 L34 38 L40 31" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+
+                <text x="66" y="28" fill="#0F172A" font-size="12" font-weight="800">AWS Glue PII Scanner</text>
+                <text x="66" y="43" fill="#6D28D9" font-size="9.5" font-weight="600">3-Stage Nested Pre-Check + EntityDetector</text>
+                <text x="66" y="56" fill="#475569" font-size="8.8">Samples Silver DB via WHERE _ingested_at &gt; last_drift</text>
+
+                <!-- Prominent Option 1 / Option 2 Callout Badge (Outside Shared Box) -->
+                <rect x="14" y="68" width="348" height="102" rx="8" fill="#FFF7ED" stroke="#F97316" stroke-width="1.4"/>
+                <text x="24" y="85" fill="#C2410C" font-size="9.5" font-weight="800">OUTSIDE SHARED BOX — CHOOSE OPTION 1 OR OPTION 2:</text>
+                <text x="24" y="104" fill="#0F172A" font-size="9.5" font-weight="700">• Option 1 (Shared Job): 1 Parameterized Glue Job</text>
+                <text x="32" y="118" fill="#475569" font-size="8.8">Isolated Spark runs per tenant (--tenant_id); uses 1 job quota.</text>
+                <text x="24" y="138" fill="#0F172A" font-size="9.5" font-weight="700">• Option 2 (Per-Tenant Job): pii-scanner-&lt;tenant&gt;</text>
+                <text x="32" y="152" fill="#475569" font-size="8.8">Dedicated IAM role &amp; KMS key; invoked by Gate Lambda via SDK.</text>
+              </g>
+
+              <!-- Arrow PII Scanner -> Lake Formation -->
+              <line x1="1270" y1="708" x2="1302" y2="708" stroke="#2563EB" stroke-width="2.2" marker-end="url(#arr-blue)"/>
+              <text x="1286" y="699" text-anchor="middle" fill="#1D4ED8" font-size="8.5" font-weight="800">Tags</text>
+
+              <!-- Node: AWS Lake Formation -->
+              <g transform="translate(1306, 626)" filter="url(#shadow)">
+                <rect width="196" height="164" rx="12" fill="#FFFFFF" stroke="#3B48CC" stroke-width="2"/>
+                <rect x="78" y="12" width="40" height="40" rx="8" fill="#3B48CC"/>
+                <rect x="88" y="30" width="20" height="14" rx="2" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                <path d="M92 30 V25 A6 6 0 0 1 104 25 V30" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                <text x="98" y="70" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="800">AWS Lake Formation</text>
+                <text x="98" y="85" text-anchor="middle" fill="#3B48CC" font-size="9.5" font-weight="600">Automated LF-TBAC Tags</text>
+                <text x="98" y="104" text-anchor="middle" fill="#475569" font-size="8.8">• Table: source_domain</text>
+                <text x="98" y="118" text-anchor="middle" fill="#475569" font-size="8.8">• Table: baseline classification</text>
+                <text x="98" y="132" text-anchor="middle" fill="#475569" font-size="8.8">• Col: pii, pii_type, escalations</text>
+                <text x="98" y="149" text-anchor="middle" fill="#DC2626" font-size="8.8" font-weight="700">• IAMAllowedPrincipals Revoked</text>
+              </g>
+
+              <!-- ==================== BOTTOM-LEFT: AMAZON DYNAMODB (ACTUAL SCHEMA & EXAMPLE RECORDS) ==================== -->
+              <g transform="translate(18, 398)" filter="url(#shadow)">
+                <rect width="844" height="402" rx="12" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+                <!-- Header -->
+                <rect width="844" height="46" rx="12" fill="#1E3A8A"/>
+                <rect y="34" width="844" height="12" fill="#1E3A8A"/>
+                <!-- DynamoDB Icon -->
+                <rect x="12" y="7" width="32" height="32" rx="6" fill="#2563EB"/>
+                <ellipse cx="28" cy="15" rx="8" ry="3" fill="none" stroke="#FFFFFF" stroke-width="1.8"/>
+                <path d="M20 15 V30 A8 3 0 0 0 36 30 V15" fill="none" stroke="#FFFFFF" stroke-width="1.8"/>
+                <path d="M20 22 A8 3 0 0 0 36 22" fill="none" stroke="#FFFFFF" stroke-width="1.4"/>
+                <text x="54" y="23" fill="#FFFFFF" font-size="12.5" font-weight="800">Amazon DynamoDB — State &amp; Override Tables (Example Records)</text>
+                <text x="54" y="38" fill="#BFDBFE" font-size="9.5">Gate Lambda = READ ONLY • Glue PII Scanner = ATOMIC WRITE (On Success Only)</text>
+
+                <!-- Table 1: GovernanceRegistry -->
+                <text x="16" y="68" fill="#1E3A8A" font-size="11" font-weight="800">1. GovernanceRegistry <tspan fill="#64748B" font-weight="600" font-size="9.5">(PK: table_id)</tspan></text>
+                <!-- Table Header Row -->
+                <rect x="16" y="76" width="812" height="24" rx="4" fill="#EFF6FF" stroke="#BFDBFE"/>
+                <text x="24" y="92" fill="#1E40AF" font-size="8.8" font-weight="800" font-family="JetBrains Mono, monospace">table_id (PK)</text>
+                <text x="184" y="92" fill="#1E40AF" font-size="8.8" font-weight="800" font-family="JetBrains Mono, monospace">scanned_columns</text>
+                <text x="414" y="92" fill="#1E40AF" font-size="8.8" font-weight="800" font-family="JetBrains Mono, monospace">last_drift_scan_time</text>
+                <text x="558" y="92" fill="#1E40AF" font-size="8.8" font-weight="800" font-family="JetBrains Mono, monospace">last_schema_change</text>
+                <text x="692" y="92" fill="#1E40AF" font-size="8.8" font-weight="800" font-family="JetBrains Mono, monospace">snapshot_id</text>
+                <text x="774" y="92" fill="#1E40AF" font-size="8.8" font-weight="800" font-family="JetBrains Mono, monospace">days/st</text>
+
+                <!-- Record 1 -->
+                <rect x="16" y="102" width="812" height="44" rx="4" fill="#FFFFFF" stroke="#E2E8F0"/>
+                <text x="24" y="120" fill="#0F172A" font-size="8.5" font-weight="700" font-family="JetBrains Mono, monospace">silver_db.crm_customers</text>
+                <text x="24" y="135" fill="#64748B" font-size="8" font-family="JetBrains Mono, monospace">(tenant_id: t42)</text>
+                <text x="184" y="119" fill="#334155" font-size="8.2" font-family="JetBrains Mono, monospace">["customer_id","email","tfn",</text>
+                <text x="184" y="133" fill="#334155" font-size="8.2" font-family="JetBrains Mono, monospace">"notes","raw_payload","_ingested_at"]</text>
+                <text x="414" y="125" fill="#0369A1" font-size="8.5" font-family="JetBrains Mono, monospace">2026-11-20T04:00Z</text>
+                <text x="558" y="125" fill="#6D28D9" font-size="8.5" font-family="JetBrains Mono, monospace">2026-11-28T10:15Z</text>
+                <text x="692" y="125" fill="#334155" font-size="8.5" font-family="JetBrains Mono, monospace">84920194827</text>
+                <text x="774" y="120" fill="#0F172A" font-size="8.5" font-weight="700" font-family="JetBrains Mono, monospace">14d</text>
+                <text x="774" y="134" fill="#15803D" font-size="8.2" font-weight="700" font-family="JetBrains Mono, monospace">IDLE</text>
+
+                <!-- Record 2 -->
+                <rect x="16" y="148" width="812" height="44" rx="4" fill="#F8FAFC" stroke="#E2E8F0"/>
+                <text x="24" y="166" fill="#0F172A" font-size="8.5" font-weight="700" font-family="JetBrains Mono, monospace">silver_db.fin_invoices</text>
+                <text x="24" y="181" fill="#64748B" font-size="8" font-family="JetBrains Mono, monospace">(tenant_id: t19)</text>
+                <text x="184" y="165" fill="#334155" font-size="8.2" font-family="JetBrains Mono, monospace">["invoice_id","amount","tax",</text>
+                <text x="184" y="179" fill="#334155" font-size="8.2" font-family="JetBrains Mono, monospace">"memo","created_at","_ingested_at"]</text>
+                <text x="414" y="171" fill="#0369A1" font-size="8.5" font-family="JetBrains Mono, monospace">2026-11-05T02:00Z</text>
+                <text x="558" y="171" fill="#6D28D9" font-size="8.5" font-family="JetBrains Mono, monospace">2026-11-05T02:00Z</text>
+                <text x="692" y="171" fill="#334155" font-size="8.5" font-family="JetBrains Mono, monospace">71048291044</text>
+                <text x="774" y="166" fill="#0F172A" font-size="8.5" font-weight="700" font-family="JetBrains Mono, monospace">30d</text>
+                <text x="774" y="180" fill="#15803D" font-size="8.2" font-weight="700" font-family="JetBrains Mono, monospace">IDLE</text>
+
+                <!-- Table 2: StewardOverrideRegistry -->
+                <text x="16" y="220" fill="#B45309" font-size="11" font-weight="800">2. StewardOverrideRegistry <tspan fill="#64748B" font-weight="600" font-size="9.5">(PK: resource_key — False-Positive Exemptions)</tspan></text>
+                <rect x="16" y="228" width="812" height="24" rx="4" fill="#FFFBEB" stroke="#FDE68A"/>
+                <text x="24" y="244" fill="#92400E" font-size="8.8" font-weight="800" font-family="JetBrains Mono, monospace">resource_key (PK)</text>
+                <text x="244" y="244" fill="#92400E" font-size="8.8" font-weight="800" font-family="JetBrains Mono, monospace">scope</text>
+                <text x="304" y="244" fill="#92400E" font-size="8.8" font-weight="800" font-family="JetBrains Mono, monospace">classification_status</text>
+                <text x="454" y="244" fill="#92400E" font-size="8.8" font-weight="800" font-family="JetBrains Mono, monospace">data_class</text>
+                <text x="536" y="244" fill="#92400E" font-size="8.8" font-weight="800" font-family="JetBrains Mono, monospace">pii</text>
+                <text x="582" y="244" fill="#92400E" font-size="8.8" font-weight="800" font-family="JetBrains Mono, monospace">approved_by / reason</text>
+
+                <!-- Override Record 1 -->
+                <rect x="16" y="254" width="812" height="36" rx="4" fill="#FFFFFF" stroke="#E2E8F0"/>
+                <text x="24" y="276" fill="#0F172A" font-size="8.4" font-weight="700" font-family="JetBrains Mono, monospace">silver_db.crm_customers#ui_prefs</text>
+                <text x="244" y="276" fill="#475569" font-size="8.4" font-family="JetBrains Mono, monospace">COLUMN</text>
+                <text x="304" y="276" fill="#15803D" font-size="8.4" font-weight="700" font-family="JetBrains Mono, monospace">steward_approved</text>
+                <text x="454" y="276" fill="#334155" font-size="8.4" font-family="JetBrains Mono, monospace">internal</text>
+                <text x="536" y="276" fill="#15803D" font-size="8.4" font-weight="700" font-family="JetBrains Mono, monospace">false</text>
+                <text x="582" y="276" fill="#475569" font-size="8.2" font-family="JetBrains Mono, monospace">steward@co.com ("Benign JSON")</text>
+
+                <!-- Override Record 2 -->
+                <rect x="16" y="292" width="812" height="36" rx="4" fill="#F8FAFC" stroke="#E2E8F0"/>
+                <text x="24" y="314" fill="#0F172A" font-size="8.4" font-weight="700" font-family="JetBrains Mono, monospace">silver_db.fin_board_forecasts</text>
+                <text x="244" y="314" fill="#475569" font-size="8.4" font-family="JetBrains Mono, monospace">TABLE</text>
+                <text x="304" y="314" fill="#15803D" font-size="8.4" font-weight="700" font-family="JetBrains Mono, monospace">steward_approved</text>
+                <text x="454" y="314" fill="#B91C1C" font-size="8.4" font-weight="700" font-family="JetBrains Mono, monospace">restricted</text>
+                <text x="536" y="314" fill="#64748B" font-size="8.4" font-family="JetBrains Mono, monospace">n/a</text>
+                <text x="582" y="314" fill="#475569" font-size="8.2" font-family="JetBrains Mono, monospace">cfo-gov@co.com ("Board sensitive")</text>
+
+                <!-- Compact Watermark Legend Footer -->
+                <rect x="16" y="342" width="812" height="44" rx="6" fill="#F1F5F9" stroke="#CBD5E1"/>
+                <text x="28" y="360" fill="#0F172A" font-size="9" font-weight="700">Watermark Logic:</text>
+                <text x="126" y="360" fill="#334155" font-size="8.8">• Schema Diff = <tspan font-family="JetBrains Mono, monospace" font-weight="700">current_cols - scanned_columns</tspan> (updates <tspan font-family="JetBrains Mono, monospace">last_schema_change</tspan>, keeps drift timer intact)</text>
+                <text x="126" y="376" fill="#334155" font-size="8.8">• Drift Trigger = <tspan font-family="JetBrains Mono, monospace" font-weight="700">(now - last_drift_scan_time &ge; days) AND (current_snapshot != snapshot_id)</tspan></text>
+              </g>
+
+              <!-- ==================== ARROWS CONNECTING DYNAMODB TO CONTROL PLANE ==================== -->
+              <!-- DynamoDB -> Governance Gate Lambda (READ Watermarks) -->
+              <path d="M 862 584 L 1166 584 L 1166 552" fill="none" stroke="#2563EB" stroke-width="1.9" marker-end="url(#arr-blue)"/>
+              <rect x="920" y="575" width="146" height="18" rx="4" fill="#DBEAFE"/>
+              <text x="993" y="587" text-anchor="middle" fill="#1E40AF" font-size="8.5" font-weight="700">READ: Watermarks &amp; Cols</text>
+
+              <!-- Glue PII Scanner <-> DynamoDB (WRITE on Success / READ Overrides) -->
+              <line x1="894" y1="686" x2="866" y2="686" stroke="#2563EB" stroke-width="2" marker-end="url(#arr-blue)"/>
+              <line x1="862" y1="734" x2="890" y2="734" stroke="#2563EB" stroke-width="1.8" stroke-dasharray="4 2" marker-end="url(#arr-blue)"/>
+              <text x="878" y="676" text-anchor="middle" fill="#1E40AF" font-size="7.5" font-weight="800">WRITE</text>
+              <text x="878" y="750" text-anchor="middle" fill="#1E40AF" font-size="7.5" font-weight="800">READ</text>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 3: PII SCANNER DEPLOYMENT OPTIONS (OPTION 1 VS OPTION 2)      -->
+      <!-- ===================================================================== -->
+      <section id="scanner-options" class="scroll-mt-8">
+        <span class="text-xs font-bold uppercase tracking-wider text-aws-amber">Section 3 • Compute &amp; Isolation</span>
+        <h2 class="text-2xl font-extrabold text-slate-900 mb-4">PII Scanner Deployment Options: Option 1 vs. Option 2</h2>
+
+        <div class="bg-amber-50 border-l-4 border-aws-orange rounded-r-xl p-4 mb-6 text-sm text-slate-700">
+          <strong class="text-slate-900">Key Architectural Note:</strong> Regardless of whether you choose <strong>Option 1</strong> or <strong>Option 2</strong> for the Glue PII Scanner, the front-end Governance Control Plane remains <strong>1 Account-Wide EventBridge Rule + 1 Governance Gate Lambda</strong> (shared across all tenants). Even under Option 2, EventBridge never hits its 5-target limit because the Gate Lambda invokes per-tenant jobs dynamically via the AWS SDK (<code class="text-xs bg-white px-1.5 py-0.5 rounded border border-amber-200">glue.start_job_run()</code>).
+        </div>
+
+        <div class="card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-aws-squid text-white">
+                  <th class="p-4 font-semibold">Dimension</th>
+                  <th class="p-4 font-semibold text-aws-orange">Option 1: Shared Parameterized Job (Recommended Default)</th>
+                  <th class="p-4 font-semibold text-sky-300">Option 2: Per-Tenant Dedicated Job (Strict IAM/KMS)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                <tr>
+                  <td class="p-3.5 font-bold text-slate-900">AWS Glue Jobs</td>
+                  <td class="p-3.5 font-mono">1,000 / region</td>
+                  <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-xs font-semibold">Soft</span></td>
+                  <td class="p-3.5 text-slate-600">Option 1 uses <strong>1</strong> scanner job total; Option 2 adds 1 job/tenant (500 ETL + 500 Scanner = 1,000).</td>
+                </tr>
+                <tr>
+                  <td class="p-4 font-semibold text-slate-900">Tenant Isolation</td>
+                  <td class="p-4"><strong>Compute-isolated:</strong> Each tenant gets its own isolated Spark cluster run. Uses a central Lake Formation Governance IAM role.</td>
+                  <td class="p-4"><strong>Strictest isolation:</strong> Separate Spark compute, separate IAM execution role, and separate tenant KMS key.</td>
+                </tr>
+                <tr class="bg-slate-50/70">
+                  <td class="p-4 font-semibold text-slate-900">AWS Quota Impact (1,000 Jobs Soft Limit)</td>
+                  <td class="p-4 text-emerald-700 font-medium">Zero quota pressure. Leaves all 1,000 Glue Job slots available for ETL workloads.</td>
+                  <td class="p-4 text-amber-700 font-medium">At 500 tenants: 500 ETL + 500 Scanner = <strong>1,000 Jobs</strong>. Requires proactive AWS Support soft-limit increase.</td>
+                </tr>
+                <tr>
+                  <td class="p-4 font-semibold text-slate-900">Best Fit</td>
+                  <td class="p-4">Multi-tenant SaaS where a central account-level Governance role is permitted to scan Silver tables across tenants.</td>
+                  <td class="p-4">Regulated environments strictly forbidding any single IAM role from holding cross-tenant <code class="text-xs">SELECT</code> or KMS decrypt rights.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 4: READJUSTED 6-TAG LF-TBAC TAXONOMY & MATRICES               -->
+      <!-- ===================================================================== -->
+      <section id="taxonomy" class="scroll-mt-8 space-y-6">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-aws-amber">Section 4 • Taxonomy &amp; Access Control</span>
+          <h2 class="text-2xl font-extrabold text-slate-900">Readjusted 6-Tag LF-TBAC Taxonomy (Shared DB per Layer)</h2>
+          <p class="mt-2 text-sm text-slate-600 max-w-4xl">
+            Because all domains coexist inside a single shared database per layer (<code class="text-xs bg-slate-200 px-1.5 py-0.5 rounded font-semibold">silver_db</code>, <code class="text-xs bg-slate-200 px-1.5 py-0.5 rounded font-semibold">gold_db</code>), <code class="text-xs bg-slate-200 px-1.5 py-0.5 rounded font-semibold">source_domain</code> is shifted down from the Database level to the <strong>Table level</strong>. Consumer roles receive <code class="text-xs bg-slate-200 px-1.5 py-0.5 rounded">DESCRIBE</code> on the shared database via <code class="text-xs bg-slate-200 px-1.5 py-0.5 rounded">data_tier = silver</code>, while <code class="text-xs bg-slate-200 px-1.5 py-0.5 rounded">SELECT</code> grants filter strictly by <code class="text-xs bg-slate-200 px-1.5 py-0.5 rounded">source_domain</code> at the Table/Column level.
+          </p>
+        </div>
+
+        <!-- Table 1: 6-Tag Taxonomy -->
+        <div class="card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 font-bold text-slate-900 text-sm">
+            Table 1: Unified 6-Tag LF-TBAC Taxonomy
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider">
+                  <th class="p-3.5 font-bold">Tag Key</th>
+                  <th class="p-3.5 font-bold">Attachment Scope</th>
+                  <th class="p-3.5 font-bold">Allowed Values</th>
+                  <th class="p-3.5 font-bold">Who Sets It &amp; Governance Role</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                <tr>
+                  <td class="p-3.5 font-mono font-semibold text-aws-blue">data_tier</td>
+                  <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-800 text-xs font-semibold">Database (Inherited)</span></td>
+                  <td class="p-3.5 font-mono text-xs">bronze, silver, gold</td>
+                  <td class="p-3.5 text-slate-600"><strong>IaC / Terraform</strong> once when creating <code class="text-xs">silver_db</code> / <code class="text-xs">gold_db</code>.</td>
+                </tr>
+                <tr class="bg-slate-50/60">
+                  <td class="p-3.5 font-mono font-semibold text-aws-blue">source_domain</td>
+                  <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-xs font-semibold">Table (Inherited by cols)</span></td>
+                  <td class="p-3.5 font-mono text-xs">finance, crm, hr, operations, marketing</td>
+                  <td class="p-3.5 text-slate-600"><strong>Automated (ETL / Scanner)</strong> derived from table naming prefix (e.g., <code class="text-xs">crm_customers</code>) or DynamoDB tenant/source registry.</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-mono font-semibold text-aws-blue">classification_status</td>
+                  <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-xs font-semibold">Table &rarr; Col Override</span></td>
+                  <td class="p-3.5 font-mono text-xs">classified, quarantined, steward_approved</td>
+                  <td class="p-3.5 text-slate-600"><strong>Glue PII Scanner</strong> sets <code class="text-xs">classified</code> at Table level; overrides failed/nested columns to <code class="text-xs">quarantined</code>.</td>
+                </tr>
+                <tr class="bg-slate-50/60">
+                  <td class="p-3.5 font-mono font-semibold text-aws-blue">data_classification</td>
+                  <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-xs font-semibold">Table Baseline &rarr; Col Escalation</span></td>
+                  <td class="p-3.5 font-mono text-xs">public, internal, confidential, restricted</td>
+                  <td class="p-3.5 text-slate-600"><strong>Glue PII Scanner</strong> sets Table baseline (<code class="text-xs">internal</code> or domain default) and escalates PII cols to <code class="text-xs">confidential</code> / <code class="text-xs">restricted</code>.</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-mono font-semibold text-rose-600">pii</td>
+                  <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-xs font-bold">Column-Only (STRICT)</span></td>
+                  <td class="p-3.5 font-mono text-xs">false, true</td>
+                  <td class="p-3.5 text-slate-600"><strong>Glue PII Scanner</strong> stamps every column individually. <strong>Primary column-level default-deny lock.</strong> NEVER attach to DB or Table.</td>
+                </tr>
+                <tr class="bg-slate-50/60">
+                  <td class="p-3.5 font-mono font-semibold text-rose-600">pii_type</td>
+                  <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-xs font-bold">Column-Only (STRICT)</span></td>
+                  <td class="p-3.5 font-mono text-xs">name, contact, location, gov_id, financial, health, demographic</td>
+                  <td class="p-3.5 text-slate-600"><strong>Glue PII Scanner</strong> stamps only on <code class="text-xs">pii=true</code> columns for functional role projection.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Baseline + Column Escalation Pattern -->
+        <div class="bg-sky-50 border border-sky-200 rounded-2xl p-5 text-sm text-slate-700">
+          <h3 class="font-bold text-slate-900 mb-1.5">Why "Baseline at Table + Escalation at Column" Matters for <code class="text-xs font-mono bg-white px-1.5 py-0.5 rounded border border-sky-200">data_classification</code></h3>
+          <p class="leading-relaxed">
+            Lake Formation evaluates a consumer's <code class="text-xs font-mono">SELECT</code> grant against the <strong>Table's tags first</strong>, then filters individual columns. If a table were stamped <code class="text-xs font-mono">restricted</code> simply because it contains one <code class="text-xs font-mono">tfn</code> column, a Standard Analyst (<code class="text-xs font-mono">data_classification IN [public, internal]</code>) would be locked out of the <em>entire</em> table—even the 19 non-PII columns. Instead, the Glue PII Scanner sets the table baseline to <code class="text-xs font-mono">internal</code> (or domain default) and applies column-level overrides (<code class="text-xs font-mono">confidential</code> for standard PII, <code class="text-xs font-mono">restricted</code> for high-risk PII/blobs).
+          </p>
+        </div>
+
+        <!-- Table 2: Concrete Classification & Access Matrix -->
+        <div class="card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 font-bold text-slate-900 text-sm">
+            Table 2: Concrete Classification &amp; Role Access Matrix (<code class="font-mono text-aws-blue">silver_db.crm_customers</code>)
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-aws-squid text-white text-xs">
+                  <th class="p-3">Resource</th>
+                  <th class="p-3">data_tier</th>
+                  <th class="p-3">source_domain</th>
+                  <th class="p-3">classification_status</th>
+                  <th class="p-3">data_classification</th>
+                  <th class="p-3">pii</th>
+                  <th class="p-3">pii_type</th>
+                  <th class="p-3 text-center">CRM Analyst</th>
+                  <th class="p-3 text-center">CRM Mktg</th>
+                  <th class="p-3 text-center">Compliance</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 font-mono text-xs">
+                <tr class="bg-slate-50">
+                  <td class="p-3 font-sans font-bold text-slate-900">DB: silver_db</td>
+                  <td class="p-3 font-bold text-sky-700">silver</td>
+                  <td class="p-3 text-slate-400">(none)</td>
+                  <td class="p-3 text-slate-400">(none)</td>
+                  <td class="p-3 text-slate-400">(none)</td>
+                  <td class="p-3 text-slate-400">(none)</td>
+                  <td class="p-3 text-slate-400">(none)</td>
+                  <td class="p-3 text-center font-sans text-slate-500">DESCRIBE</td>
+                  <td class="p-3 text-center font-sans text-slate-500">DESCRIBE</td>
+                  <td class="p-3 text-center font-sans text-slate-500">DESCRIBE</td>
+                </tr>
+                <tr class="bg-slate-50/50">
+                  <td class="p-3 font-sans font-bold text-slate-900">Table: crm_customers</td>
+                  <td class="p-3 text-slate-400 italic">inherited</td>
+                  <td class="p-3 font-bold text-sky-700">crm</td>
+                  <td class="p-3 font-bold text-emerald-700">classified</td>
+                  <td class="p-3 font-bold text-slate-800">internal <span class="font-sans font-normal text-slate-400">(base)</span></td>
+                  <td class="p-3 text-slate-400">(none)</td>
+                  <td class="p-3 text-slate-400">(none)</td>
+                  <td class="p-3 text-center font-sans text-emerald-700 font-bold">MATCH</td>
+                  <td class="p-3 text-center font-sans text-emerald-700 font-bold">MATCH</td>
+                  <td class="p-3 text-center font-sans text-emerald-700 font-bold">MATCH</td>
+                </tr>
+                <tr>
+                  <td class="p-3 font-sans font-semibold text-slate-800">Col: customer_id</td>
+                  <td class="p-3 text-slate-400 italic">inherited</td>
+                  <td class="p-3 text-slate-400 italic">inherited</td>
+                  <td class="p-3 text-slate-400 italic">inherited</td>
+                  <td class="p-3 text-slate-400 italic">inherited (internal)</td>
+                  <td class="p-3 font-bold text-emerald-700">false</td>
+                  <td class="p-3 text-slate-400">(none)</td>
+                  <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-sans font-bold">ALLOW</span></td>
+                  <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-sans font-bold">ALLOW</span></td>
+                  <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-sans font-bold">ALLOW</span></td>
+                </tr>
+                <tr class="bg-slate-50/40">
+                  <td class="p-3 font-sans font-semibold text-slate-800">Col: email</td>
+                  <td class="p-3 text-slate-400 italic">inherited</td>
+                  <td class="p-3 text-slate-400 italic">inherited</td>
+                  <td class="p-3 text-slate-400 italic">inherited</td>
+                  <td class="p-3 font-bold text-amber-700">confidential <span class="font-sans font-normal text-slate-400">(ovr)</span></td>
+                  <td class="p-3 font-bold text-rose-600">true</td>
+                  <td class="p-3 font-bold text-rose-600">contact</td>
+                  <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-sans font-bold">DENY</span></td>
+                  <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-sans font-bold">ALLOW</span></td>
+                  <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-sans font-bold">ALLOW</span></td>
+                </tr>
+                <tr>
+                  <td class="p-3 font-sans font-semibold text-slate-800">Col: tfn</td>
+                  <td class="p-3 text-slate-400 italic">inherited</td>
+                  <td class="p-3 text-slate-400 italic">inherited</td>
+                  <td class="p-3 text-slate-400 italic">inherited</td>
+                  <td class="p-3 font-bold text-rose-700">restricted <span class="font-sans font-normal text-slate-400">(ovr)</span></td>
+                  <td class="p-3 font-bold text-rose-600">true</td>
+                  <td class="p-3 font-bold text-rose-600">gov_id</td>
+                  <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-sans font-bold">DENY</span></td>
+                  <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-sans font-bold">DENY</span></td>
+                  <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-sans font-bold">ALLOW</span></td>
+                </tr>
+                <tr class="bg-rose-50/40">
+                  <td class="p-3 font-sans font-semibold text-slate-800">Col: raw_payload <span class="text-slate-400 font-normal">(JSON)</span></td>
+                  <td class="p-3 text-slate-400 italic">inherited</td>
+                  <td class="p-3 text-slate-400 italic">inherited</td>
+                  <td class="p-3 font-bold text-rose-700">quarantined <span class="font-sans font-normal text-slate-400">(ovr)</span></td>
+                  <td class="p-3 font-bold text-rose-700">restricted <span class="font-sans font-normal text-slate-400">(ovr)</span></td>
+                  <td class="p-3 text-slate-400">(none)</td>
+                  <td class="p-3 text-slate-400">(none)</td>
+                  <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-sans font-bold">DENY</span></td>
+                  <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-sans font-bold">DENY</span></td>
+                  <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-sans font-bold">DENY</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 3 Non-Negotiable Rules -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="card bg-white rounded-xl p-5 border-t-4 border-rose-600 shadow-sm border-x border-b border-slate-200">
+            <div class="text-xs font-bold uppercase text-rose-600 mb-1">Rule 1 • Strict Scope</div>
+            <h3 class="font-bold text-slate-900 text-sm mb-1.5">Never Attach <code class="font-mono">pii</code> to DB or Table</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">If <code class="font-mono">pii=false</code> is attached at the Table level, any newly added column inherits it immediately and becomes visible before scanning.</p>
+          </div>
+          <div class="card bg-white rounded-xl p-5 border-t-4 border-aws-orange shadow-sm border-x border-b border-slate-200">
+            <div class="text-xs font-bold uppercase text-aws-amber mb-1">Rule 2 • Explicit Grants</div>
+            <h3 class="font-bold text-slate-900 text-sm mb-1.5">Require <code class="font-mono">pii</code> in EVERY Grant</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">Even Compliance/HR must explicitly specify <code class="font-mono">pii IN [false, true]</code>. Omitting <code class="font-mono">pii</code> removes the column-level lock and exposes unscanned columns.</p>
+          </div>
+          <div class="card bg-white rounded-xl p-5 border-t-4 border-aws-blue shadow-sm border-x border-b border-slate-200">
+            <div class="text-xs font-bold uppercase text-aws-blue mb-1">Rule 3 • Single Gatekeeper</div>
+            <h3 class="font-bold text-slate-900 text-sm mb-1.5">Revoke <code class="font-mono">IAMAllowedPrincipals</code></h3>
+            <p class="text-xs text-slate-600 leading-relaxed">Globally revoke <code class="font-mono">IAMAllowedPrincipals</code> and disable "Use only IAM access control for new tables" so Lake Formation is the sole gatekeeper.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 5: INTERACTIVE SCENARIO WALKTHROUGHS (SVG DIAGRAM 2)          -->
+      <!-- ===================================================================== -->
+      <section id="scenarios" class="scroll-mt-8">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-aws-amber">Section 5 • Lifecycle Walkthroughs</span>
+            <h2 class="text-2xl font-extrabold text-slate-900">Interactive Scenario Walkthroughs &amp; Default-Deny Proof</h2>
+          </div>
+          <button id="toggle-all-btn" class="no-print self-start sm:self-auto px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-800 transition">
+            Show All Scenarios (Print View)
+          </button>
+        </div>
+
+        <!-- Tab Switcher -->
+        <div id="scenario-tabs" class="no-print flex flex-wrap gap-2 mb-5">
+          <button data-tab="tab-day1" class="tab-btn active px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition">
+            1. Day 1: First-Time Landing
+          </button>
+          <button data-tab="tab-fail" class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition">
+            2. Failure Mode: Default-Deny
+          </button>
+          <button data-tab="tab-schema" class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition">
+            3. Schema Evolution: New Column
+          </button>
+          <button data-tab="tab-drift" class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition">
+            4. Static Schema: Drift Scan
+          </button>
+        </div>
+
+        <!-- TAB 1: DAY 1 -->
+        <div id="tab-day1" class="scenario-panel card bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-5">
+          <div class="flex items-center justify-between flex-wrap gap-2 border-b border-slate-100 pb-3">
+            <h3 class="text-lg font-extrabold text-slate-900">Scenario 1: Day 1 — First-Time Data Landing (New Table)</h3>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Full Schema Scan</span>
+          </div>
+
+          <div class="svg-container">
+            <svg viewBox="0 0 1080 230" class="w-full min-w-[820px] h-auto" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+              <rect width="1080" height="230" rx="10" fill="#F8FAFC"/>
+              <!-- Step 1 -->
+              <rect x="16" y="28" width="185" height="170" rx="10" fill="#FFFFFF" stroke="#00A1C9" stroke-width="1.8"/>
+              <text x="108" y="50" text-anchor="middle" fill="#0284C7" font-size="11" font-weight="800">1. ETL Creates Table</text>
+              <text x="108" y="68" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="700">silver_db.crm_customers</text>
+              <rect x="28" y="82" width="161" height="44" rx="6" fill="#FEF2F2" stroke="#FCA5A5"/>
+              <text x="108" y="100" text-anchor="middle" fill="#B91C1C" font-size="9.5" font-weight="700">Initially Untagged</text>
+              <text x="108" y="115" text-anchor="middle" fill="#7F1D1D" font-size="8.5">Invisible via Default-Deny</text>
+              <text x="108" y="148" text-anchor="middle" fill="#475569" font-size="9">DB silver_db already has</text>
+              <text x="108" y="162" text-anchor="middle" fill="#0284C7" font-size="9" font-weight="700">data_tier = silver (IaC)</text>
+
+              <line x1="201" y1="113" x2="235" y2="113" stroke="#475569" stroke-width="2" marker-end="url(#arr-slate)"/>
+
+              <!-- Step 2 -->
+              <rect x="239" y="28" width="195" height="170" rx="10" fill="#FFFFFF" stroke="#EC7211" stroke-width="1.8"/>
+              <text x="336" y="50" text-anchor="middle" fill="#EA580C" font-size="11" font-weight="800">2. Gate Lambda Check</text>
+              <text x="336" y="72" text-anchor="middle" fill="#334155" font-size="9.5">EventBridge fires on SUCCEEDED</text>
+              <rect x="252" y="86" width="169" height="46" rx="6" fill="#EFF6FF" stroke="#93C5FD"/>
+              <text x="336" y="104" text-anchor="middle" fill="#1D4ED8" font-size="9.5" font-weight="700">DynamoDB Lookup:</text>
+              <text x="336" y="120" text-anchor="middle" fill="#1E3A8A" font-size="9">table_id NOT FOUND</text>
+              <text x="336" y="154" text-anchor="middle" fill="#6D28D9" font-size="9.5" font-weight="700">&rarr; Trigger PII Scanner NOW</text>
+              <text x="336" y="170" text-anchor="middle" fill="#64748B" font-size="8.5">(Mode: FULL_SCHEMA)</text>
+
+              <line x1="434" y1="113" x2="468" y2="113" stroke="#7C3AED" stroke-width="2" marker-end="url(#arr-purple)"/>
+
+              <!-- Step 3 -->
+              <rect x="472" y="28" width="210" height="170" rx="10" fill="#FFFFFF" stroke="#8C4FFF" stroke-width="1.8"/>
+              <text x="577" y="50" text-anchor="middle" fill="#6D28D9" font-size="11" font-weight="800">3. Glue PII Scanner</text>
+              <text x="577" y="72" text-anchor="middle" fill="#334155" font-size="9.5">• Stage 1: Metadata Gate</text>
+              <text x="577" y="88" text-anchor="middle" fill="#334155" font-size="9.5">• Stage 2: JSON/Blob Pre-Check</text>
+              <text x="577" y="104" text-anchor="middle" fill="#334155" font-size="9.5">• Stage 3: EntityDetector()</text>
+              <rect x="486" y="120" width="182" height="62" rx="6" fill="#F5F3FF" stroke="#C4B5FD"/>
+              <text x="577" y="138" text-anchor="middle" fill="#5B21B6" font-size="9" font-weight="700">Evaluates Every Column:</text>
+              <text x="577" y="153" text-anchor="middle" fill="#334155" font-size="8.5">customer_id &rarr; pii=false</text>
+              <text x="577" y="166" text-anchor="middle" fill="#334155" font-size="8.5">email &rarr; confidential, pii=true</text>
+
+              <line x1="682" y1="113" x2="716" y2="113" stroke="#2563EB" stroke-width="2" marker-end="url(#arr-blue)"/>
+
+              <!-- Step 4 -->
+              <rect x="720" y="28" width="344" height="170" rx="10" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.8"/>
+              <text x="892" y="50" text-anchor="middle" fill="#15803D" font-size="11" font-weight="800">4. Lake Formation Tagging + Atomic DDB Commit</text>
+              <text x="734" y="72" fill="#0F172A" font-size="9.5" font-weight="700">Table Tags:</text>
+              <text x="805" y="72" fill="#0284C7" font-size="9.5" font-family="JetBrains Mono, monospace">source_domain=crm, classified, internal</text>
+              <text x="734" y="92" fill="#0F172A" font-size="9.5" font-weight="700">Col Tags:</text>
+              <text x="805" y="92" fill="#BE185D" font-size="9.5" font-family="JetBrains Mono, monospace">pii=false/true, pii_type, escalations</text>
+              <rect x="734" y="108" width="316" height="74" rx="6" fill="#EFF6FF" stroke="#93C5FD"/>
+              <text x="744" y="126" fill="#1D4ED8" font-size="9.5" font-weight="700">Atomic DynamoDB Registry Commit:</text>
+              <text x="744" y="142" fill="#1E3A8A" font-size="8.8" font-family="JetBrains Mono, monospace">scanned_columns = [all columns]</text>
+              <text x="744" y="156" fill="#1E3A8A" font-size="8.8" font-family="JetBrains Mono, monospace">last_drift_scan_time = Day 1</text>
+              <text x="744" y="170" fill="#1E3A8A" font-size="8.8" font-family="JetBrains Mono, monospace">last_scanned_snapshot_id = S1</text>
+            </svg>
+          </div>
+
+          <ol class="list-decimal list-inside space-y-1.5 text-sm text-slate-600">
+            <li><strong>Table Creation:</strong> Silver ETL writes <code class="text-xs bg-slate-100 px-1 py-0.5 rounded">silver_db.crm_customers</code> (Snapshot <code class="text-xs">S1</code>). The DB already carries <code class="text-xs">data_tier=silver</code> via IaC, but the table and columns have zero governance tags—keeping it completely hidden.</li>
+            <li><strong>Gate Evaluation:</strong> EventBridge triggers the Governance Gate Lambda, which sees <code class="text-xs">table_id</code> missing from DynamoDB and launches the Glue PII Scanner in <code class="text-xs">FULL_SCHEMA</code> mode.</li>
+            <li><strong>Tagging &amp; Commit:</strong> The scanner runs the 3-stage pre-check + <code class="text-xs">EntityDetector</code>, stamps Table baseline tags (<code class="text-xs">source_domain=crm</code>, <code class="text-xs">classification_status=classified</code>, <code class="text-xs">data_classification=internal</code>), stamps every column with <code class="text-xs">pii</code> and any escalations/quarantines, and atomically commits the initial DynamoDB record.</li>
+          </ol>
+        </div>
+
+        <!-- TAB 2: FAILURE MODE -->
+        <div id="tab-fail" class="scenario-panel hidden card bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-5">
+          <div class="flex items-center justify-between flex-wrap gap-2 border-b border-slate-100 pb-3">
+            <h3 class="text-lg font-extrabold text-slate-900">Scenario 2: Failure Mode — New Table Lands &amp; Scanner Fails</h3>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">Fail-Closed Default-Deny Proof</span>
+          </div>
+
+          <div class="svg-container">
+            <svg viewBox="0 0 1080 220" class="w-full min-w-[820px] h-auto" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+              <rect width="1080" height="220" rx="10" fill="#F8FAFC"/>
+              <!-- Left: Failure -->
+              <rect x="18" y="24" width="240" height="172" rx="10" fill="#FEF2F2" stroke="#EF4444" stroke-width="1.8"/>
+              <text x="138" y="48" text-anchor="middle" fill="#B91C1C" font-size="11.5" font-weight="800">Scanner Crashes / Times Out</text>
+              <text x="138" y="70" text-anchor="middle" fill="#7F1D1D" font-size="9.5">New table created in silver_db,</text>
+              <text x="138" y="85" text-anchor="middle" fill="#7F1D1D" font-size="9.5">but PII Scanner fails mid-run.</text>
+              <rect x="34" y="102" width="208" height="76" rx="6" fill="#FFFFFF" stroke="#FCA5A5"/>
+              <text x="138" y="122" text-anchor="middle" fill="#991B1B" font-size="9.5" font-weight="700">Resulting State:</text>
+              <text x="138" y="138" text-anchor="middle" fill="#334155" font-size="9">• No Table tags applied</text>
+              <text x="138" y="153" text-anchor="middle" fill="#334155" font-size="9">• No Column pii tags applied</text>
+              <text x="138" y="168" text-anchor="middle" fill="#1D4ED8" font-size="9" font-weight="700">• DynamoDB NOT updated</text>
+
+              <line x1="258" y1="110" x2="296" y2="110" stroke="#475569" stroke-width="2" marker-end="url(#arr-slate)"/>
+
+              <!-- Middle: LF-TBAC AND Evaluation -->
+              <rect x="300" y="24" width="460" height="172" rx="10" fill="#FFFFFF" stroke="#3B48CC" stroke-width="1.8"/>
+              <text x="530" y="48" text-anchor="middle" fill="#1E3A8A" font-size="11.5" font-weight="800">Lake Formation LF-TBAC Strict AND Evaluation</text>
+              <text x="320" y="76" fill="#334155" font-size="10" font-family="JetBrains Mono, monospace">1. data_tier = silver</text>
+              <rect x="650" y="62" width="90" height="20" rx="4" fill="#DCFCE7"/>
+              <text x="695" y="76" text-anchor="middle" fill="#166534" font-size="9.5" font-weight="800">PASS (DB)</text>
+
+              <text x="320" y="104" fill="#334155" font-size="10" font-family="JetBrains Mono, monospace">2. source_domain = crm</text>
+              <rect x="650" y="90" width="90" height="20" rx="4" fill="#FEE2E2"/>
+              <text x="695" y="104" text-anchor="middle" fill="#B91C1C" font-size="9.5" font-weight="800">FAIL (Missing)</text>
+
+              <text x="320" y="132" fill="#334155" font-size="10" font-family="JetBrains Mono, monospace">3. classification_status = classified</text>
+              <rect x="650" y="118" width="90" height="20" rx="4" fill="#FEE2E2"/>
+              <text x="695" y="132" text-anchor="middle" fill="#B91C1C" font-size="9.5" font-weight="800">FAIL (Missing)</text>
+
+              <text x="320" y="160" fill="#334155" font-size="10" font-family="JetBrains Mono, monospace">4. pii IN [false, true]</text>
+              <rect x="650" y="146" width="90" height="20" rx="4" fill="#FEE2E2"/>
+              <text x="695" y="160" text-anchor="middle" fill="#B91C1C" font-size="9.5" font-weight="800">FAIL (Missing)</text>
+
+              <line x1="760" y1="110" x2="798" y2="110" stroke="#EF4444" stroke-width="2" marker-end="url(#arr-slate)"/>
+
+              <!-- Right: Final Decision -->
+              <rect x="802" y="24" width="260" height="172" rx="10" fill="#7F1D1D" stroke="#991B1B" stroke-width="1.8"/>
+              <text x="932" y="58" text-anchor="middle" fill="#FECACA" font-size="11" font-weight="700">FINAL DECISION</text>
+              <text x="932" y="88" text-anchor="middle" fill="#FFFFFF" font-size="20" font-weight="800">DENY</text>
+              <text x="932" y="112" text-anchor="middle" fill="#FCA5A5" font-size="11" font-weight="700">Entire Table Hidden</text>
+              <text x="932" y="142" text-anchor="middle" fill="#E2E8F0" font-size="9.5">Zero data exposure to ANY role</text>
+              <text x="932" y="158" text-anchor="middle" fill="#E2E8F0" font-size="9.5">(including Compliance &amp; HR).</text>
+              <text x="932" y="178" text-anchor="middle" fill="#FDE047" font-size="9" font-weight="700">Auto-retries on next ETL run.</text>
+            </svg>
+          </div>
+
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Because Lake Formation evaluates every tag key in a grant with logical <strong>AND</strong>, and <code class="text-xs bg-slate-100 px-1 py-0.5 rounded">IAMAllowedPrincipals</code> is globally revoked, a failed scanner never leaks data. Furthermore, because the Gate Lambda is read-only and only the PII Scanner updates DynamoDB on success, the table remains unrecorded and is automatically retried on the next ETL cycle (or manually tagged by a Data Steward).
+          </p>
+        </div>
+
+        <!-- TAB 3: SCHEMA EVOLUTION -->
+        <div id="tab-schema" class="scenario-panel hidden card bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-5">
+          <div class="flex items-center justify-between flex-wrap gap-2 border-b border-slate-100 pb-3">
+            <h3 class="text-lg font-extrabold text-slate-900">Scenario 3: Schema Evolution — New Column (<code class="font-mono text-aws-blue">customer_mobile</code>)</h3>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800">Column-Level Default-Deny</span>
+          </div>
+
+          <div class="svg-container">
+            <svg viewBox="0 0 1080 235" class="w-full min-w-[820px] h-auto" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+              <rect width="1080" height="235" rx="10" fill="#F8FAFC"/>
+              <!-- Box 1: Instant Isolation -->
+              <rect x="16" y="20" width="330" height="195" rx="10" fill="#FFFFFF" stroke="#E11D48" stroke-width="1.8"/>
+              <text x="181" y="42" text-anchor="middle" fill="#BE123C" font-size="11" font-weight="800">1. New Column Lands (Before Scan)</text>
+              <text x="30" y="64" fill="#334155" font-size="9.5">Existing cols: <tspan fill="#15803D" font-weight="700">LIVE (Zero Analyst Outage)</tspan></text>
+              <text x="30" y="84" fill="#0F172A" font-size="9.5" font-weight="700">New col: customer_mobile</text>
+              <text x="38" y="102" fill="#475569" font-size="9" font-family="JetBrains Mono, monospace">source_domain = crm (inherited) &rarr; PASS</text>
+              <text x="38" y="118" fill="#475569" font-size="9" font-family="JetBrains Mono, monospace">status = classified (inherited) &rarr; PASS</text>
+              <text x="38" y="134" fill="#475569" font-size="9" font-family="JetBrains Mono, monospace">class = internal (inherited) &rarr; PASS</text>
+              <text x="38" y="150" fill="#BE123C" font-size="9" font-weight="700" font-family="JetBrains Mono, monospace">pii = (UNTAGGED / MISSING) &rarr; FAIL!</text>
+              <rect x="30" y="164" width="302" height="38" rx="6" fill="#FFE4E6"/>
+              <text x="181" y="180" text-anchor="middle" fill="#9F1239" font-size="9.5" font-weight="800">PASS AND PASS AND PASS AND FAIL = DENY</text>
+              <text x="181" y="194" text-anchor="middle" fill="#881337" font-size="8.5">SELECT * silently omits customer_mobile</text>
+
+              <line x1="346" y1="118" x2="378" y2="118" stroke="#EA580C" stroke-width="2" marker-end="url(#arr-orange)"/>
+
+              <!-- Box 2: Gate Lambda Diff -->
+              <rect x="382" y="20" width="290" height="195" rx="10" fill="#FFFFFF" stroke="#EC7211" stroke-width="1.8"/>
+              <text x="527" y="42" text-anchor="middle" fill="#EA580C" font-size="11" font-weight="800">2. Gate Lambda Schema Diff</text>
+              <rect x="396" y="58" width="262" height="62" rx="6" fill="#FFF7ED" stroke="#FDBA74"/>
+              <text x="406" y="76" fill="#9A3412" font-size="9" font-family="JetBrains Mono, monospace">diff = current_cols - scanned_columns</text>
+              <text x="406" y="94" fill="#C2410C" font-size="9.5" font-weight="700" font-family="JetBrains Mono, monospace">diff = {"customer_mobile"}</text>
+              <text x="406" y="110" fill="#475569" font-size="8.5">Non-empty &rarr; Immediate Scan!</text>
+              <text x="527" y="144" text-anchor="middle" fill="#6D28D9" font-size="10" font-weight="700">Triggers Glue PII Scanner</text>
+              <text x="527" y="162" text-anchor="middle" fill="#334155" font-size="9.5">Mode: SCHEMA_CHANGE</text>
+              <text x="527" y="178" text-anchor="middle" fill="#334155" font-size="9.5">Target: ["customer_mobile"] ONLY</text>
+              <text x="527" y="198" text-anchor="middle" fill="#64748B" font-size="8.5">(Existing columns are NOT re-scanned)</text>
+
+              <line x1="672" y1="118" x2="704" y2="118" stroke="#7C3AED" stroke-width="2" marker-end="url(#arr-purple)"/>
+
+              <!-- Box 3: Targeted Tagging & DDB -->
+              <rect x="708" y="20" width="356" height="195" rx="10" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.8"/>
+              <text x="886" y="42" text-anchor="middle" fill="#15803D" font-size="11" font-weight="800">3. Targeted Tagging &amp; DDB Update</text>
+              <text x="722" y="68" fill="#0F172A" font-size="9.5" font-weight="700">Lake Formation Tags on customer_mobile:</text>
+              <text x="722" y="86" fill="#BE185D" font-size="9.5" font-family="JetBrains Mono, monospace">pii = true, pii_type = contact</text>
+              <text x="722" y="102" fill="#B45309" font-size="9.5" font-family="JetBrains Mono, monospace">data_classification = confidential (ovr)</text>
+              <rect x="722" y="118" width="328" height="82" rx="6" fill="#EFF6FF" stroke="#93C5FD"/>
+              <text x="732" y="136" fill="#1D4ED8" font-size="9.5" font-weight="700">DynamoDB Registry Update:</text>
+              <text x="732" y="153" fill="#1E3A8A" font-size="9">• Appends <tspan font-family="JetBrains Mono, monospace" font-weight="700">customer_mobile</tspan> to <tspan font-family="JetBrains Mono, monospace">scanned_columns</tspan></text>
+              <text x="732" y="170" fill="#1E3A8A" font-size="9">• Updates <tspan font-family="JetBrains Mono, monospace">last_schema_change_time = now</tspan></text>
+              <text x="732" y="188" fill="#B91C1C" font-size="9" font-weight="700">• Does NOT reset last_drift_scan_time!</text>
+            </svg>
+          </div>
+
+          <p class="text-sm text-slate-600 leading-relaxed">
+            <strong>Why <code class="text-xs bg-slate-100 px-1 py-0.5 rounded">last_drift_scan_time</code> is NOT reset:</strong> Because this targeted scan only inspected <code class="text-xs">customer_mobile</code>—it did not re-check existing <code class="text-xs">pii=false</code> free-text columns like <code class="text-xs">notes</code> for data drift. Keeping the two watermarks independent ensures schema changes never accidentally delay scheduled drift detection.
+          </p>
+        </div>
+
+        <!-- TAB 4: STATIC SCHEMA DRIFT -->
+        <div id="tab-drift" class="scenario-panel hidden card bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-5">
+          <div class="flex items-center justify-between flex-wrap gap-2 border-b border-slate-100 pb-3">
+            <h3 class="text-lg font-extrabold text-slate-900">Scenario 4: Static Schema Over Time — Low-Frequency Drift Scan</h3>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800">Incremental _ingested_at Sampling</span>
+          </div>
+
+          <div class="svg-container">
+            <svg viewBox="0 0 1080 225" class="w-full min-w-[820px] h-auto" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+              <rect width="1080" height="225" rx="10" fill="#F8FAFC"/>
+              <!-- Timeline Bar -->
+              <line x1="40" y1="44" x2="1040" y2="44" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>
+
+              <!-- Node 1: Days 2-13 -->
+              <circle cx="170" cy="44" r="9" fill="#16A34A"/>
+              <text x="170" y="25" text-anchor="middle" fill="#166534" font-size="10.5" font-weight="800">Days 2 – 13 (Routine Loads)</text>
+              <rect x="30" y="66" width="280" height="136" rx="10" fill="#F0FDF4" stroke="#16A34A" stroke-width="1.6"/>
+              <text x="170" y="90" text-anchor="middle" fill="#166534" font-size="10.5" font-weight="700">Gate Lambda: SKIP</text>
+              <text x="170" y="110" text-anchor="middle" fill="#334155" font-size="9.5">• New columns? NO</text>
+              <text x="170" y="126" text-anchor="middle" fill="#334155" font-size="9.5">• now - last_drift &ge; 14d? NO</text>
+              <text x="170" y="152" text-anchor="middle" fill="#15803D" font-size="10" font-weight="800">EXIT in &lt; 1 second</text>
+              <text x="170" y="170" text-anchor="middle" fill="#475569" font-size="9">Zero Glue DPUs spent on</text>
+              <text x="170" y="184" text-anchor="middle" fill="#475569" font-size="9">unchanged daily micro-batches.</text>
+
+              <!-- Node 2: Day 14+ -->
+              <circle cx="535" cy="44" r="9" fill="#7C3AED"/>
+              <text x="535" y="25" text-anchor="middle" fill="#6D28D9" font-size="10.5" font-weight="800">Day 14+ (Drift Window Expired)</text>
+              <rect x="345" y="66" width="380" height="136" rx="10" fill="#F5F3FF" stroke="#8C4FFF" stroke-width="1.8"/>
+              <text x="535" y="88" text-anchor="middle" fill="#6D28D9" font-size="10.5" font-weight="800">Gate Lambda &rarr; Drift Mode Scan</text>
+              <text x="535" y="106" text-anchor="middle" fill="#334155" font-size="9">Condition: (now - last_drift &ge; 14d) AND (snapshot_id changed)</text>
+              <rect x="360" y="116" width="350" height="44" rx="6" fill="#FFFFFF" stroke="#C4B5FD"/>
+              <text x="535" y="133" text-anchor="middle" fill="#1E3A8A" font-size="9" font-family="JetBrains Mono, monospace">SELECT [pii=false STRING cols]</text>
+              <text x="535" y="149" text-anchor="middle" fill="#1E3A8A" font-size="9" font-family="JetBrains Mono, monospace">WHERE _ingested_at &gt; :last_drift LIMIT 1000</text>
+              <text x="535" y="178" text-anchor="middle" fill="#475569" font-size="9">Quarantines newly leaked PII; updates <tspan font-family="JetBrains Mono, monospace" font-weight="700">last_drift_scan_time</tspan></text>
+              <text x="535" y="192" text-anchor="middle" fill="#475569" font-size="9">&amp; <tspan font-family="JetBrains Mono, monospace" font-weight="700">last_scanned_snapshot_id</tspan> on success.</text>
+
+              <!-- Node 3: Idle Periods -->
+              <circle cx="900" cy="44" r="9" fill="#64748B"/>
+              <text x="900" y="25" text-anchor="middle" fill="#475569" font-size="10.5" font-weight="800">Idle Periods (Zero Writes)</text>
+              <rect x="760" y="66" width="290" height="136" rx="10" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.6"/>
+              <text x="905" y="92" text-anchor="middle" fill="#334155" font-size="10.5" font-weight="800">Zero Blind Scans</text>
+              <text x="905" y="114" text-anchor="middle" fill="#475569" font-size="9.5">No ETL completes &rarr; EventBridge</text>
+              <text x="905" y="130" text-anchor="middle" fill="#475569" font-size="9.5">never fires &rarr; Gate never wakes up.</text>
+              <text x="905" y="158" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="600">When new data finally lands</text>
+              <text x="905" y="174" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="600">(e.g., Day 61), drift scan triggers</text>
+              <text x="905" y="190" text-anchor="middle" fill="#0284C7" font-size="9.5" font-weight="700">immediately on that first load.</text>
+            </svg>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs sm:text-sm text-slate-600">
+            <strong>Why <code class="font-mono text-slate-900">_ingested_at</code> beats Glue Bookmarks &amp; <code class="font-mono text-slate-900">start-snapshot-id</code>:</strong> AWS Glue Job Bookmarks do not support Apache Iceberg tables. Meanwhile, Iceberg's automated snapshot expiration (often 5 days) would purge Day 1's snapshot before Day 14's drift scan runs. Filtering by <code class="font-mono text-slate-900">WHERE _ingested_at &gt; :last_drift_scan_time LIMIT 1000</code> guarantees fast, deterministic incremental sampling without ever breaking on expired snapshots.
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 6: DYNAMODB GOVERNANCE REGISTRY & STATE TRACKING              -->
+      <!-- ===================================================================== -->
+      <section id="dynamodb-registry" class="scroll-mt-8 space-y-6">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-aws-amber">Section 6 • State Tracking</span>
+          <h2 class="text-2xl font-extrabold text-slate-900">DynamoDB Governance Registry &amp; Override Schemas</h2>
+        </div>
+
+        <!-- JSON Schemas Side-by-Side -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Table A -->
+          <div class="card bg-slate-900 text-slate-100 rounded-2xl overflow-hidden shadow-md border border-slate-700">
+            <div class="px-5 py-3 bg-slate-800 border-b border-slate-700 flex items-center justify-between">
+              <span class="font-bold text-sm text-white">Table A: <code class="text-sky-300">GovernanceRegistry</code></span>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono">PK: table_id</span>
+            </div>
+            <pre class="p-5 text-xs leading-relaxed overflow-x-auto text-slate-200"><code>{
+  <span class="text-sky-300">"table_id"</span>: <span class="text-amber-300">"silver_db.crm_customers"</span>,
+  <span class="text-sky-300">"scanned_columns"</span>: [
+    <span class="text-amber-300">"customer_id"</span>, <span class="text-amber-300">"email"</span>, <span class="text-amber-300">"tfn"</span>,
+    <span class="text-amber-300">"notes"</span>, <span class="text-amber-300">"raw_payload"</span>, <span class="text-amber-300">"_ingested_at"</span>
+  ],
+  <span class="text-sky-300">"last_drift_scan_time"</span>: <span class="text-amber-300">"2026-11-20T04:00:00Z"</span>,
+  <span class="text-sky-300">"last_schema_change_time"</span>: <span class="text-amber-300">"2026-11-28T10:15:00Z"</span>,
+  <span class="text-sky-300">"last_scanned_snapshot_id"</span>: <span class="text-amber-300">"8492019482710382910"</span>,
+  <span class="text-sky-300">"drift_interval_days"</span>: <span class="text-emerald-300">14</span>,
+  <span class="text-sky-300">"scan_status"</span>: <span class="text-amber-300">"IDLE"</span>
+}</code></pre>
+          </div>
+
+          <!-- Table B -->
+          <div class="card bg-slate-900 text-slate-100 rounded-2xl overflow-hidden shadow-md border border-slate-700">
+            <div class="px-5 py-3 bg-slate-800 border-b border-slate-700 flex items-center justify-between">
+              <span class="font-bold text-sm text-white">Table B: <code class="text-aws-orange">StewardOverrideRegistry</code></span>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">PK: resource_key</span>
+            </div>
+            <pre class="p-5 text-xs leading-relaxed overflow-x-auto text-slate-200"><code>{
+  <span class="text-sky-300">"resource_key"</span>: <span class="text-amber-300">"silver_db.crm_customers#ui_prefs"</span>,
+  <span class="text-sky-300">"override_scope"</span>: <span class="text-amber-300">"COLUMN"</span>,
+  <span class="text-sky-300">"classification_status"</span>: <span class="text-amber-300">"steward_approved"</span>,
+  <span class="text-sky-300">"data_classification"</span>: <span class="text-amber-300">"internal"</span>,
+  <span class="text-sky-300">"pii"</span>: <span class="text-amber-300">"false"</span>,
+  <span class="text-sky-300">"approved_by"</span>: <span class="text-amber-300">"data-steward@company.com"</span>,
+  <span class="text-sky-300">"reason"</span>: <span class="text-amber-300">"Benign UI theme JSON; no PII"</span>,
+  <span class="text-sky-300">"updated_at"</span>: <span class="text-amber-300">"2026-11-29T02:30:00Z"</span>
+}</code></pre>
+          </div>
+        </div>
+
+        <!-- Attribute Reference Table -->
+        <div class="card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 font-bold text-slate-900 text-sm">
+            Attribute-by-Attribute State Tracking Reference (<code class="font-mono text-aws-blue">GovernanceRegistry</code>)
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 text-xs uppercase">
+                  <th class="p-3.5">Attribute</th>
+                  <th class="p-3.5">Who Reads</th>
+                  <th class="p-3.5">Who Writes</th>
+                  <th class="p-3.5">Purpose</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 text-xs sm:text-sm">
+                <tr>
+                  <td class="p-3.5 font-mono font-semibold text-aws-blue">table_id</td>
+                  <td class="p-3.5">Gate Lambda, Scanner</td>
+                  <td class="p-3.5">Glue PII Scanner</td>
+                  <td class="p-3.5 text-slate-600">Partition key (<code class="font-mono text-xs">&lt;db&gt;.&lt;table&gt;</code>). Missing item triggers Day 1 full scan.</td>
+                </tr>
+                <tr class="bg-slate-50/60">
+                  <td class="p-3.5 font-mono font-semibold text-aws-blue">scanned_columns</td>
+                  <td class="p-3.5">Gate Lambda</td>
+                  <td class="p-3.5">Glue PII Scanner</td>
+                  <td class="p-3.5 text-slate-600">Watermark #1: Set of already-classified columns used to compute <code class="font-mono text-xs">current_cols - scanned_columns</code>.</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-mono font-semibold text-aws-blue">last_drift_scan_time</td>
+                  <td class="p-3.5">Gate Lambda, Scanner</td>
+                  <td class="p-3.5">Glue PII Scanner</td>
+                  <td class="p-3.5 text-slate-600">Watermark #2: Timestamp of last drift scan; passed as <code class="font-mono text-xs">WHERE _ingested_at &gt; :ts</code> filter.</td>
+                </tr>
+                <tr class="bg-slate-50/60">
+                  <td class="p-3.5 font-mono font-semibold text-aws-blue">last_scanned_snapshot_id</td>
+                  <td class="p-3.5">Gate Lambda</td>
+                  <td class="p-3.5">Glue PII Scanner</td>
+                  <td class="p-3.5 text-slate-600">Compared against Iceberg <code class="font-mono text-xs">current-snapshot-id</code> to prove new data arrived before triggering drift scan.</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-mono font-semibold text-aws-blue">drift_interval_days</td>
+                  <td class="p-3.5">Gate Lambda</td>
+                  <td class="p-3.5">Steward / Default</td>
+                  <td class="p-3.5 text-slate-600">Configurable per-table cadence (e.g., <code class="font-mono text-xs">7</code> days for CRM notes, <code class="font-mono text-xs">30</code> days for Finance).</td>
+                </tr>
+                <tr class="bg-slate-50/60">
+                  <td class="p-3.5 font-mono font-semibold text-aws-blue">last_schema_change_time</td>
+                  <td class="p-3.5">Audit / Dashboards</td>
+                  <td class="p-3.5">Glue PII Scanner</td>
+                  <td class="p-3.5 text-slate-600">Audit timestamp recording when the most recent schema evolution scan completed.</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-mono font-semibold text-aws-blue">scan_status</td>
+                  <td class="p-3.5">Gate Lambda</td>
+                  <td class="p-3.5">Glue PII Scanner</td>
+                  <td class="p-3.5 text-slate-600"><code class="font-mono text-xs">IDLE</code>, <code class="font-mono text-xs">RUNNING</code>, or <code class="font-mono text-xs">FAILED</code> to prevent duplicate overlapping scans.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-rose-50 border-l-4 border-rose-600 rounded-r-xl p-4 text-sm text-slate-700">
+          <strong class="text-rose-900">Critical Guardrail — Atomic Post-Scan Watermark Commits:</strong> Never update <code class="font-mono text-xs">scanned_columns</code> or <code class="font-mono text-xs">last_drift_scan_time</code> inside the Gate Lambda. Only the Glue PII Scanner writes watermarks as its final step <em>after</em> Lake Formation tagging succeeds. If a scan fails, watermarks remain unchanged and the next ETL run retries automatically.
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 7: 3-STAGE NESTED DATA & BLOB PRE-CHECK                       -->
+      <!-- ===================================================================== -->
+      <section id="nested-precheck" class="scroll-mt-8 space-y-5">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-aws-amber">Section 7 • DPU Protection</span>
+          <h2 class="text-2xl font-extrabold text-slate-900">3-Stage Nested Data &amp; Blob Pre-Check</h2>
+          <p class="mt-1.5 text-sm text-slate-600">Prevents AWS Glue <code class="font-mono text-xs bg-slate-200 px-1 py-0.5 rounded">EntityDetector</code> from wasting DPUs or generating false positives on complex types, serialized JSON/XML, or large text blobs.</p>
+        </div>
+
+        <div class="card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-aws-squid text-white text-xs uppercase">
+                  <th class="p-3.5">Stage</th>
+                  <th class="p-3.5">Condition / Check</th>
+                  <th class="p-3.5">Automated Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                <tr>
+                  <td class="p-3.5 font-bold text-slate-900">Stage 1: Catalog Metadata Gate</td>
+                  <td class="p-3.5 text-slate-600">0 bytes read from S3. Column type is <code class="font-mono text-xs">struct</code>, <code class="font-mono text-xs">map</code>, or <code class="font-mono text-xs">array</code>, OR comment contains <code class="font-mono text-xs">format=json</code>.</td>
+                  <td class="p-3.5 text-rose-700 font-medium">Skip <code class="font-mono text-xs">EntityDetector</code>. Stamp <code class="font-mono text-xs">classification_status=quarantined</code>, <code class="font-mono text-xs">data_classification=restricted</code>.</td>
+                </tr>
+                <tr class="bg-slate-50/60">
+                  <td class="p-3.5 font-bold text-slate-900">Stage 2: Sampled STRING Pre-Check</td>
+                  <td class="p-3.5 text-slate-600">Sample 500–1,000 non-null rows. Max/p95 length &gt; <strong>2,000 chars</strong>, OR &ge;<strong>20%</strong> parse as valid JSON (<code class="font-mono text-xs">{...}</code>/<code class="font-mono text-xs">[...]</code>) or XML (<code class="font-mono text-xs">&lt;...&gt;</code>).</td>
+                  <td class="p-3.5 text-rose-700 font-medium">Prune column from DataFrame. Skip <code class="font-mono text-xs">EntityDetector</code>. Apply fail-closed quarantine defaults.</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-bold text-slate-900">Stage 3: Flat STRING Columns</td>
+                  <td class="p-3.5 text-slate-600">Columns passing Stages 1 &amp; 2 without quarantine triggers.</td>
+                  <td class="p-3.5 text-emerald-700 font-medium">Pass pruned DataFrame to <code class="font-mono text-xs">EntityDetector().detect()</code> for PII/regex/ML classification.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Python Code Block -->
+        <div class="card bg-slate-900 text-slate-100 rounded-2xl overflow-hidden shadow-md border border-slate-700">
+          <div class="px-5 py-3 bg-slate-800 border-b border-slate-700 flex items-center justify-between">
+            <span class="font-bold text-xs sm:text-sm text-white font-mono">is_nested_or_blob.py</span>
+            <span class="text-[11px] text-slate-400">Reference Stage 2 Pre-Check Function</span>
+          </div>
+          <pre class="p-5 text-xs leading-relaxed overflow-x-auto text-slate-200"><code><span class="text-purple-400">import</span> json
+<span class="text-purple-400">from</span> typing <span class="text-purple-400">import</span> List
+
+<span class="text-purple-400">def</span> <span class="text-sky-300">is_nested_or_blob</span>(sample_values: List[str], max_len: int = <span class="text-emerald-300">2000</span>) -&gt; bool:
+    <span class="text-slate-400">"""Returns True if column contains large blobs or &gt;=20% JSON/XML payloads."""</span>
+    <span class="text-purple-400">if not</span> sample_values:
+        <span class="text-purple-400">return False</span>
+    <span class="text-purple-400">if</span> any(len(v) &gt; max_len <span class="text-purple-400">for</span> v <span class="text-purple-400">in</span> sample_values):
+        <span class="text-purple-400">return True</span>
+
+    nested_hits = <span class="text-emerald-300">0</span>
+    <span class="text-purple-400">for</span> v <span class="text-purple-400">in</span> sample_values:
+        s = v.strip()
+        <span class="text-purple-400">if</span> (s.startswith(<span class="text-amber-300">"{"</span>) <span class="text-purple-400">and</span> s.endswith(<span class="text-amber-300">"}"</span>)) <span class="text-purple-400">or</span> (s.startswith(<span class="text-amber-300">"["</span>) <span class="text-purple-400">and</span> s.endswith(<span class="text-amber-300">"]"</span>)):
+            <span class="text-purple-400">try</span>:
+                json.loads(s)
+                nested_hits += <span class="text-emerald-300">1</span>
+            <span class="text-purple-400">except</span> (ValueError, TypeError):
+                <span class="text-purple-400">pass</span>
+        <span class="text-purple-400">elif</span> s.startswith(<span class="text-amber-300">"&lt;"</span>) <span class="text-purple-400">and</span> s.endswith(<span class="text-amber-300">"&gt;"</span>) <span class="text-purple-400">and</span> <span class="text-amber-300">"&lt;/"</span> <span class="text-purple-400">in</span> s:
+            nested_hits += <span class="text-emerald-300">1</span>
+
+    <span class="text-purple-400">return</span> (nested_hits / len(sample_values)) &gt;= <span class="text-emerald-300">0.20</span></code></pre>
+        </div>
+
+        <p class="text-xs sm:text-sm text-slate-600 bg-white border border-slate-200 rounded-xl p-4">
+          <strong>Steward Escape Hatch:</strong> For benign short JSON columns (e.g., <code class="font-mono text-xs">{"theme": "dark"}</code>), a Data Steward adds an entry to <code class="font-mono text-xs">StewardOverrideRegistry</code> (<code class="font-mono text-xs">classification_status=steward_approved</code>, <code class="font-mono text-xs">pii=false</code>), which the scanner honors on all future runs.
+        </p>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 8: MULTI-TENANT SCALING & AWS ACCOUNT QUOTAS                  -->
+      <!-- ===================================================================== -->
+      <section id="scaling-quotas" class="scroll-mt-8 space-y-6 pb-12">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-aws-amber">Section 8 • Scale &amp; Limits</span>
+          <h2 class="text-2xl font-extrabold text-slate-900">Multi-Tenant Scaling &amp; AWS Account Quota Guardrails</h2>
+        </div>
+
+        <div class="card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-aws-squid text-white text-xs uppercase">
+                  <th class="p-3.5">AWS Resource</th>
+                  <th class="p-3.5">Default Limit</th>
+                  <th class="p-3.5">Type</th>
+                  <th class="p-3.5">Scaling Impact &amp; Mitigation (1 Stack / Tenant)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                <tr>
+                  <td class="p-3.5 font-bold text-slate-900">AWS Glue Workflows</td>
+                  <td class="p-3.5 font-mono">500 / region</td>
+                  <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-xs font-semibold">Soft</span></td>
+                  <td class="p-3.5 text-slate-600">Hit at 500 tenants. Request AWS Support increase ahead of 300 tenants.</td>
+                </tr>
+                <tr class="bg-amber-50/50">
+                  <td class="p-3.5 font-bold text-slate-900">AWS Glue Triggers</td>
+                  <td class="p-3.5 font-mono font-bold text-amber-800">1,000 / region</td>
+                  <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-bold">Soft (1st Bottleneck)</span></td>
+                  <td class="p-3.5 text-slate-700">At 2–3 triggers per workflow, hit at <strong>330–500 tenants</strong>. Request increase together with Workflows.</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-bold text-slate-900">AWS Glue Crawlers</td>
+                  <td class="p-3.5 font-mono">1,000 / region</td>
+                  <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-xs font-semibold">Soft</span></td>
+                  <td class="p-3.5 text-slate-600">Crawlers cannot be parameterized at runtime (S3/SQS paths are static). Hit at 1,000 tenants.</td>
+                </tr>
+                <tr class="bg-slate-50/60">
+                  <td class="p-3.5 font-bold text-slate-900">AWS Glue Jobs</td>
+                  <td class="p-3.5 font-mono">1,000 / region</td>
+                  <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-xs font-semibold">Soft</span></td>
+                  <td class="p-3.5 text-slate-600">Option 1 uses <strong>1</strong> scanner job total; Option 3 adds 1 job/tenant (500 ETL + 500 Scanner = 1,000).</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-bold text-slate-900">EventBridge Rules</td>
+                  <td class="p-3.5 font-mono">300 / bus</td>
+                  <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-xs font-bold">Hard Cap: 2,000</span></td>
+                  <td class="p-3.5 text-emerald-700 font-medium">Governance uses <strong>1 account-wide prefix rule</strong>—completely immune to rule exhaustion.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Concurrency & Long-Term Path -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="card bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+            <h3 class="font-bold text-slate-900 text-base mb-2">Per-Tenant vs. Account-Level Concurrency</h3>
+            <ul class="space-y-2 text-sm text-slate-600">
+              <li><strong>Per-Tenant (<code class="font-mono text-xs">MaxConcurrentRuns = 1</code>):</strong> Essential for preventing overlapping Iceberg commits and crawler conflicts within a single tenant.</li>
+              <li><strong>Account-Level Concurrency:</strong> Monitor <strong>Max Concurrent Crawler Runs</strong> (default 50–100) and <strong>Regional Glue DPUs</strong> (default 300–1,000). Ephemeral schedulers naturally stagger tenant bursts, but proactively raise DPU limits before onboarding large waves.</li>
+            </ul>
+          </div>
+
+          <div class="card bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+            <h3 class="font-bold text-slate-900 text-base mb-2">Long-Term Escape Hatch (&gt;1,500 Tenants)</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              When scaling beyond ~1,500 tenants in a single AWS account, retire per-tenant Glue Workflows and Bronze Crawlers in favor of <strong>1 shared AWS Step Functions state machine</strong> (passing <code class="font-mono text-xs">tenant_id</code> dynamically) and <strong>direct S3 reads with native Glue Job Bookmarks</strong>—while keeping the exact same post-ETL Governance Control Plane unchanged.
+            </p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // Mobile Sidebar Toggle
+    const menuToggle = document.getElementById('menu-toggle');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('mobile-overlay');
+
+    function closeSidebar() {
+      sidebar.classList.add('-translate-x-full');
+      overlay.classList.add('hidden');
+    }
+
+    if (menuToggle) {
+      menuToggle.addEventListener('click', () => {
+        sidebar.classList.toggle('-translate-x-full');
+        overlay.classList.toggle('hidden');
+      });
+    }
+    if (overlay) {
+      overlay.addEventListener('click', closeSidebar);
+    }
+
+    // Close mobile sidebar when clicking a nav link
+    document.querySelectorAll('.nav-link').forEach(link => {
+      link.addEventListener('click', () => {
+        if (window.innerWidth < 1024) closeSidebar();
+      });
+    });
+
+    // Active Sidebar Highlight on Scroll
+    const sections = document.querySelectorAll('main section[id]');
+    const navLinks = document.querySelectorAll('.nav-link');
+
+    window.addEventListener('scroll', () => {
+      let current = '';
+      sections.forEach(sec => {
+        const top = sec.offsetTop - 120;
+        if (window.scrollY >= top) current = sec.getAttribute('id');
+      });
+      navLinks.forEach(link => {
+        link.classList.remove('active');
+        if (link.getAttribute('href') === `#${current}`) {
+          link.classList.add('active');
+        }
+      });
+    });
+
+    // Interactive Scenario Tabs & "Show All" Toggle
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.scenario-panel');
+    const toggleAllBtn = document.getElementById('toggle-all-btn');
+    let showingAll = false;
+
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        showingAll = false;
+        toggleAllBtn.textContent = 'Show All Scenarios (Print View)';
+        tabBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.getAttribute('data-tab');
+        panels.forEach(p => {
+          if (p.id === target) p.classList.remove('hidden');
+          else p.classList.add('hidden');
+        });
+      });
+    });
+
+    toggleAllBtn.addEventListener('click', () => {
+      showingAll = !showingAll;
+      if (showingAll) {
+        toggleAllBtn.textContent = 'Back to Tabbed View';
+        panels.forEach(p => p.classList.remove('hidden'));
+        tabBtns.forEach(b => b.classList.remove('active'));
+      } else {
+        toggleAllBtn.textContent = 'Show All Scenarios (Print View)';
+        tabBtns[0].click();
+      }
+    });
+  </script>
+</body>
+</html>
+```
