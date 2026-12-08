@@ -96,6 +96,9 @@
   .filters .count { color: var(--muted); font-size: 13px; margin-left: 4px; }
 
   .note { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+  .poc-summary-list { margin: 0 0 14px; padding-left: 22px; }
+  .poc-summary-list li + li { margin-top: 5px; }
+  .poc-summary-list.note { margin-top: 10px; padding-left: 22px; }
   .formula { background: var(--band); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; font-family: Consolas, monospace; font-size: 14px; margin: 0 0 14px; overflow-x: auto; }
   ul.sources { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
   ul.sources a { color: var(--accent); }
@@ -145,11 +148,14 @@
 
   <section id="poc-summary">
     <h2>POC summary: per-run sizing, usage and migration path</h2>
-    <p class="sub">The same 20-row sample volume was processed by two Spark job profiles. The dispatcher selects the profile and submits its run-specific settings to EMR Serverless.</p>
+    <p class="sub">Same 20-row sample, two Spark profiles; the dispatcher submits each run's settings to EMR Serverless.</p>
 
     <h3>Unit economics and per-job resource classes</h3>
-    <p>EMR Serverless usage is metered primarily in <strong>vCPU-hours</strong> and <strong>GB-hours</strong> while workers are allocated. A vCPU is a virtual CPU unit; Spark's <code>spark.driver.cores</code> and <code>spark.executor.cores</code> configure the CPU parallelism requested for the driver and each executor. Memory and executor-count settings also shape the worker allocation. Billing is based on EMR's measured worker resource usage and duration, so Spark core settings are a sizing control—not a flat price or a guarantee that every run consumes its maximum.</p>
-    <p>These controls can be supplied per job run. That enables named resource classes (for example, <em>lite</em>, <em>standard</em>, and <em>large</em>) with different driver/executor cores, memory, and executor bounds. The application provides the outer guardrails—maximum capacity and maximum concurrent runs—and concurrent jobs share that application capacity. Account Service Quotas bound aggregate usage across applications; they are not per-job sizing settings.</p>
+    <ul class="poc-summary-list">
+      <li><strong>Usage:</strong> EMR measures allocated worker time in vCPU-hours and GB-hours; these are usage metrics, not dollar totals.</li>
+      <li><strong>Per-run sizing:</strong> Set driver/executor cores, memory, and executor limits for <em>lite</em>, <em>standard</em>, or <em>large</em> profiles. Core settings influence parallelism; they do not guarantee maximum usage.</li>
+      <li><strong>Guardrails:</strong> The application sets shared capacity and concurrency limits. Account Service Quotas cap aggregate usage across applications.</li>
+    </ul>
 
     <div class="table-wrap">
       <table>
@@ -163,15 +169,32 @@
         </tbody>
       </table>
     </div>
-    <p class="note">For this pair of small-sample runs, lite used about 72% fewer vCPU-hours and 84% fewer GB-hours, while taking about 62 seconds longer. These are observed usage metrics, not dollar totals; actual cost depends on region and current rates. This is a single-run comparison, so it illustrates the trade-off but is not a benchmark or proof that sizing alone caused the runtime difference.</p>
+    <ul class="poc-summary-list note">
+      <li>Lite used about 72% fewer vCPU-hours and 84% fewer GB-hours, but took about 62 seconds longer.</li>
+      <li>Single-run illustration only—not a benchmark or proof that sizing alone caused the runtime difference. Costs vary by region and rates.</li>
+    </ul>
 
     <h3>Dispatcher as the compute boundary</h3>
-    <p>The event pipeline and transformation logic do not need to be rewritten to choose a compute profile. The dispatcher maps the incoming table/source (or tenant) to a run configuration, then calls EMR Serverless <code>StartJobRun</code> with the target application, script, job arguments, tags, and Spark settings. In the Glue-to-EMR migration, the engine-specific change is at this submission boundary: replace the Glue job submission with the EMR Serverless submission. Keeping routing and profiles in dispatcher configuration allows different workloads to use different job classes without duplicating the upstream pipeline or Spark business logic.</p>
+    <ul class="poc-summary-list">
+      <li>The dispatcher maps each source/table or tenant to a run profile and calls EMR Serverless <code>StartJobRun</code>.</li>
+      <li>For Glue-to-EMR migration, replace the job-submission call; keep the event pipeline and transformation logic shared.</li>
+      <li>Configure routing and profiles in the dispatcher to serve different workloads without duplicating business logic.</li>
+    </ul>
 
     <h3>Applications: isolation, cost and Spark runtime upgrades</h3>
-    <p>Multiple EMR Serverless applications can provide logical or operational segregation—for example, by tenant group, workload class, concurrency policy, capacity ceiling, or release version. Creating an application alone does not incur worker compute charges when it has no pre-initialized capacity; allocated workers are billed when jobs run. Pre-initialized capacity can incur charges while idle. Separate applications still draw on the account's aggregate quotas.</p>
-    <p>The EMR Serverless release label (and therefore the Spark runtime version) belongs to the <strong>application</strong>, not an individual job run. Spark settings such as cores, memory, and executor bounds can vary per run, but jobs using one application use that application's runtime. To migrate Spark versions gradually, create a second application with the target release, validate the same script, dependencies, Iceberg/catalog access, and data compatibility there, then have the dispatcher route a small workload or selected tenants to it. Expand routing in stages and retain the original application as a rollback path. There is no need to move every workload at once; the rest of the event pipeline and job logic can remain shared.</p>
-    <div class="callout"><strong>Practical takeaway:</strong> use per-run Spark settings for fine-grained resource classes, application settings for capacity/concurrency guardrails and runtime isolation, and dispatcher routing to adopt either without changing the bronze-to-silver flow.</div>
+    <ul class="poc-summary-list">
+      <li><strong>Isolation:</strong> Separate applications by tenant group, workload, capacity policy, or release. Empty apps without pre-initialized capacity have no worker compute usage; pre-initialized workers can cost money while idle.</li>
+      <li><strong>Runtime:</strong> The Spark release is set per application. Cores, memory, and executor limits can vary by job run within that runtime.</li>
+      <li><strong>Upgrade path:</strong> Create an app on the target release, validate scripts/dependencies/catalog access, then shift selected workloads gradually. Keep the original app for rollback; account quotas remain shared.</li>
+    </ul>
+    <div class="callout">
+      <strong>Practical takeaways</strong>
+      <ul class="poc-summary-list">
+        <li>Use per-run Spark settings to size each job.</li>
+        <li>Use applications for capacity, concurrency, and runtime guardrails.</li>
+        <li>Use dispatcher routing to adopt profiles while keeping the bronze-to-silver flow shared.</li>
+      </ul>
+    </div>
   </section>
 
   <section id="capabilities">
