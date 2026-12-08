@@ -173,6 +173,10 @@
       <li>Lite used about 72% fewer vCPU-hours and 84% fewer GB-hours, but took about 62 seconds longer.</li>
       <li>Single-run illustration only—not a benchmark or proof that sizing alone caused the runtime difference. Costs vary by region and rates.</li>
     </ul>
+    <ul class="poc-summary-list note">
+      <li><strong>Latest run pair (console billed usage):</strong> Lite: 0.567 vCPU-hours and 1.134 GB-hours; normal: 0.522 vCPU-hours and 1.828 GB-hours. Lite ran longer, so its vCPU-hours were slightly higher, while normal used more memory-hours.</li>
+      <li><strong>Cost takeaway:</strong> EMR Serverless compute charges reflect billed vCPU-hours and GB-hours at their respective rates—not just elapsed time or the maximum resources configured. These measurements can make the two runs' compute costs similar despite the normal profile's larger allocation. Both screenshots show 0 billed storage; exact dollar cost depends on region and rates.</li>
+    </ul>
 
     <h3>Dispatcher as the compute boundary</h3>
     <ul class="poc-summary-list">
