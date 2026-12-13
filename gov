@@ -1,0 +1,2290 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS Lakehouse Governance: Tag Model (Option 1 vs Option 2) &amp; EDP Event-Driven Pipeline Extension</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              925: '#0b1120',
+              950: '#060a14',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #060a14;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .svg-node {
+      cursor: pointer;
+      transition: filter 0.25s ease;
+    }
+    .svg-node:hover rect.node-bg {
+      stroke: #38bdf8;
+      stroke-width: 2;
+    }
+    .svg-node.active-node rect.node-bg {
+      stroke: #38bdf8;
+      stroke-width: 2.5;
+      filter: url(#glow-cyan);
+    }
+    .svg-node.active-node-green rect.node-bg {
+      stroke: #10b981;
+      stroke-width: 2.5;
+      filter: url(#glow-green);
+    }
+    .svg-node.active-node-amber rect.node-bg {
+      stroke: #f59e0b;
+      stroke-width: 2.5;
+      filter: url(#glow-amber);
+    }
+    .svg-node.active-node-rose rect.node-bg {
+      stroke: #f43f5e;
+      stroke-width: 2.5;
+      filter: url(#glow-rose);
+    }
+    .svg-node.active-node-indigo rect.node-bg {
+      stroke: #818cf8;
+      stroke-width: 2.5;
+      filter: url(#glow-indigo);
+    }
+    .flow-path {
+      transition: stroke 0.3s ease, stroke-width 0.3s ease, opacity 0.3s ease;
+    }
+    .dash-animate {
+      stroke-dasharray: 6 6;
+      animation: dashMove 1.1s linear infinite;
+    }
+    @keyframes dashMove {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    .tab-panel {
+      display: none;
+    }
+    .tab-panel.active {
+      display: block;
+      animation: fadeIn 0.22s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Sticky Top Navigation Bar -->
+  <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3 gap-3">
+        <!-- Brand & Title -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-sm sm:text-base font-bold text-white tracking-tight leading-tight">
+              AWS Lakehouse Governance
+            </h1>
+            <p class="text-xs text-slate-400">
+              Tag Model (Option 1 vs Option 2) &amp; EDP Event-Driven Pipeline Extension
+            </p>
+          </div>
+        </div>
+
+        <!-- Global Option 1 vs Option 2 Toggle -->
+        <div class="flex items-center gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800 self-start lg:self-auto">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-2 hidden sm:inline">Tag Model:</span>
+          <button type="button" id="global-opt1-btn" onclick="setGlobalOption(1)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm">
+            Option 1: 6-Tag Attribute
+          </button>
+          <button type="button" id="global-opt2-btn" onclick="setGlobalOption(2)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-slate-200 border border-transparent">
+            Option 2: + Explicit access_level
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 Main Navigation Tabs -->
+      <nav class="flex space-x-1 overflow-x-auto pb-0 -mb-px" aria-label="Main Tabs">
+        <button type="button" onclick="switchTab('tab-pipeline')" id="nav-tab-pipeline" class="tab-btn whitespace-nowrap px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-cyan-400 text-cyan-300 transition-colors">
+          1. Integrated EDP + Governance Pipeline &amp; Full Reference
+        </button>
+        <button type="button" onclick="switchTab('tab-simulator')" id="nav-tab-simulator" class="tab-btn whitespace-nowrap px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors">
+          2. Interactive Tag Model &amp; Query Simulator
+        </button>
+        <button type="button" onclick="switchTab('tab-comparison')" id="nav-tab-comparison" class="tab-btn whitespace-nowrap px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors">
+          3. Option 1 vs Option 2 — Rationale, Pros &amp; Cons
+        </button>
+        <button type="button" onclick="switchTab('tab-deepdive')" id="nav-tab-deepdive" class="tab-btn whitespace-nowrap px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors">
+          4. Tagging Process &amp; 3-Stage Scanner Deep Dive
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: INTEGRATED EDP + GOVERNANCE PIPELINE & FULL REFERENCE          -->
+    <!-- ===================================================================== -->
+    <section id="tab-pipeline" class="tab-panel active space-y-6">
+
+      <!-- Scenario & Playback Controls Bar -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+              Live Event-Driven Architecture Simulator (T0 IaC &rarr; Bronze &rarr; Silver Gate &rarr; Gold OpenLineage &rarr; Consumer)
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Select any of the 7 scenarios to animate data &amp; metadata packets across all 4 bands. Click any SVG node for AWS quota &amp; cost details.
+            </p>
+          </div>
+          <!-- Playback Controls -->
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="btn-play-pause" onclick="togglePlay()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-lg shadow-cyan-500/20 transition-all">
+              <svg id="icon-play" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+              <svg id="icon-pause" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z"/></svg>
+              <span id="play-pause-text">Pause</span>
+            </button>
+            <button type="button" onclick="stepScenario()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all">
+              Step &rarr;
+            </button>
+            <button type="button" onclick="resetScenario()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition-all">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- 7 Clickable Scenario Pills -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2" id="scenario-buttons">
+          <button type="button" onclick="selectScenario(0)" data-scenario="0" class="scenario-btn text-left p-2.5 rounded-xl border text-xs font-semibold transition-all bg-cyan-500/15 border-cyan-500/50 text-cyan-200">
+            <div class="text-[10px] uppercase tracking-wider text-cyan-400 mb-0.5">Scenario 1</div>
+            Day 1: New Table
+          </button>
+          <button type="button" onclick="selectScenario(1)" data-scenario="1" class="scenario-btn text-left p-2.5 rounded-xl border text-xs font-semibold transition-all bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700">
+            <div class="text-[10px] uppercase tracking-wider text-emerald-400 mb-0.5">Scenario 2</div>
+            Routine Fast Path
+          </button>
+          <button type="button" onclick="selectScenario(2)" data-scenario="2" class="scenario-btn text-left p-2.5 rounded-xl border text-xs font-semibold transition-all bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700">
+            <div class="text-[10px] uppercase tracking-wider text-indigo-400 mb-0.5">Scenario 3</div>
+            Schema Evo (+1)
+          </button>
+          <button type="button" onclick="selectScenario(3)" data-scenario="3" class="scenario-btn text-left p-2.5 rounded-xl border text-xs font-semibold transition-all bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700">
+            <div class="text-[10px] uppercase tracking-wider text-amber-400 mb-0.5">Scenario 4</div>
+            JSON Quarantine
+          </button>
+          <button type="button" onclick="selectScenario(4)" data-scenario="4" class="scenario-btn text-left p-2.5 rounded-xl border text-xs font-semibold transition-all bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700">
+            <div class="text-[10px] uppercase tracking-wider text-purple-400 mb-0.5">Scenario 5</div>
+            Day 14 Drift Scan
+          </button>
+          <button type="button" onclick="selectScenario(5)" data-scenario="5" class="scenario-btn text-left p-2.5 rounded-xl border text-xs font-semibold transition-all bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700">
+            <div class="text-[10px] uppercase tracking-wider text-rose-400 mb-0.5">Scenario 6</div>
+            Scanner Failure
+          </button>
+          <button type="button" onclick="selectScenario(6)" data-scenario="6" class="scenario-btn text-left p-2.5 rounded-xl border text-xs font-semibold transition-all bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700">
+            <div class="text-[10px] uppercase tracking-wider text-teal-400 mb-0.5">Scenario 7</div>
+            Gold OpenLineage
+          </button>
+        </div>
+      </div>
+
+      <!-- 4-Band Interactive Animated SVG Architecture Diagram -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-2xl overflow-x-auto">
+        <div class="min-w-[1000px]">
+          <svg id="pipeline-svg" viewBox="0 0 1220 790" class="w-full h-auto select-none">
+            <defs>
+              <!-- Glow Filters -->
+              <filter id="glow-cyan" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+              <filter id="glow-green" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+              <filter id="glow-amber" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+              <filter id="glow-rose" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+              <filter id="glow-indigo" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+              <!-- Arrowheads -->
+              <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+              </marker>
+              <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+              </marker>
+              <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
+              </marker>
+              <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+              </marker>
+              <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+              </marker>
+            </defs>
+
+            <!-- =================================================== -->
+            <!-- BAND 0: PRE-PIPELINE (T0) IaC DB PROVISIONING       -->
+            <!-- =================================================== -->
+            <rect x="16" y="12" width="1188" height="72" rx="14" fill="#13112c" fill-opacity="0.75" stroke="#4f46e5" stroke-width="1.4" stroke-dasharray="5 3" />
+            <rect x="30" y="22" width="278" height="22" rx="6" fill="#1e1b4b" stroke="#6366f1" stroke-width="1" />
+            <text x="40" y="37" fill="#c7d2fe" font-size="10.5" font-weight="700" letter-spacing="0.04em">PRE-PIPELINE BAND (T0): IaC PROVISIONING</text>
+
+            <g id="node-gov_iac" class="svg-node" onclick="inspectNode('gov_iac')">
+              <rect class="node-bg" x="322" y="20" width="510" height="54" rx="10" fill="#1e293b" stroke="#818cf8" stroke-width="1.5" />
+              <text x="336" y="39" fill="#f8fafc" font-size="11.5" font-weight="700">Terraform / CDK DB Provisioning (silver_db, gold_db)</text>
+              <text id="svg-iac-sub" x="336" y="57" fill="#a5b4fc" font-size="10" font-family="JetBrains Mono">Attaches data_tier &amp; source_domain at Database Scope</text>
+            </g>
+
+            <!-- Visual Guardrail Badge -->
+            <rect x="848" y="22" width="340" height="50" rx="10" fill="#451a03" fill-opacity="0.75" stroke="#f59e0b" stroke-width="1.3" />
+            <text x="862" y="41" fill="#fbbf24" font-size="10" font-weight="700" letter-spacing="0.03em">GUARDRAIL (ZERO-TRUST DB SCOPE)</text>
+            <text x="862" y="58" fill="#fde68a" font-size="9.5" font-family="JetBrains Mono">NEVER pii; Opt 2: NEVER access_level at DB</text>
+
+            <!-- =================================================== -->
+            <!-- BAND 1: ZONE A — EXISTING EDP PIPELINE              -->
+            <!-- =================================================== -->
+            <rect x="16" y="102" width="1188" height="162" rx="16" fill="#0f172a" fill-opacity="0.75" stroke="#312e81" stroke-width="1.5" stroke-dasharray="6 4" />
+            <rect x="30" y="112" width="388" height="22" rx="6" fill="#1e1b4b" stroke="#4338ca" stroke-width="1" />
+            <text x="40" y="127" fill="#a5b4fc" font-size="10.5" font-weight="700" letter-spacing="0.04em">ZONE A: EXISTING EDP EVENT-DRIVEN PIPELINE (BRONZE &rarr; SILVER)</text>
+
+            <!-- =================================================== -->
+            <!-- BAND 2: ZONE B — POST-ETL GOVERNANCE GATE EXTENSION -->
+            <!-- =================================================== -->
+            <rect x="16" y="294" width="1188" height="296" rx="16" fill="#0b1324" fill-opacity="0.88" stroke="#0e7490" stroke-width="1.5" />
+            <rect x="30" y="304" width="410" height="22" rx="6" fill="#083344" stroke="#06b6d4" stroke-width="1" />
+            <text x="40" y="319" fill="#67e8f9" font-size="10.5" font-weight="700" letter-spacing="0.04em">ZONE B: POST-ETL GOVERNANCE GATE EXTENSION (ZERO-TRUST LF-TBAC)</text>
+
+            <!-- =================================================== -->
+            <!-- BAND 3: ZONE C — GOLD OPENLINEAGE & CONSUMER QUERY  -->
+            <!-- =================================================== -->
+            <rect x="16" y="610" width="1188" height="164" rx="16" fill="#071a18" fill-opacity="0.82" stroke="#10b981" stroke-width="1.5" />
+            <rect x="30" y="620" width="494" height="22" rx="6" fill="#064e3b" fill-opacity="0.85" stroke="#10b981" stroke-width="1" />
+            <text x="40" y="635" fill="#6ee7b7" font-size="10.5" font-weight="700" letter-spacing="0.04em">ZONE C: GOLD CURATION, OPENLINEAGE PROPAGATION &amp; CONSUMER QUERY ENFORCEMENT</text>
+
+            <!-- =================================================== -->
+            <!-- CONNECTING PATHS                                    -->
+            <!-- =================================================== -->
+            <!-- T0 IaC -> Silver Iceberg -->
+            <path id="path-iac-silver" class="flow-path" d="M 577 74 L 577 92 L 1094 92 L 1094 150" stroke="#818cf8" stroke-width="1.8" stroke-dasharray="4 4" fill="none" marker-end="url(#arrow-indigo)" />
+
+            <!-- Zone A Paths -->
+            <path id="path-s3-sns" class="flow-path" d="M 184 196 L 222 196" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+            <path id="path-sns-batch" class="flow-path" d="M 352 196 L 390 196" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+            <path id="path-batch-sched" class="flow-path" d="M 554 196 L 592 196" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+            <path id="path-sched-glue" class="flow-path" d="M 756 196 L 794 196" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+            <path id="path-glue-iceberg" class="flow-path" d="M 976 196 L 1014 196" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+
+            <!-- Bridge: Glue Job SUCCEEDED -> Zone B EventBridge Rule -->
+            <path id="path-glue-eb" class="flow-path" d="M 885 238 L 885 279 L 116 279 L 116 350" stroke="#0891b2" stroke-width="2.2" fill="none" marker-end="url(#arrow-cyan)" />
+            <rect x="355" y="268" width="244" height="20" rx="5" fill="#083344" stroke="#06b6d4" stroke-width="1" />
+            <text x="477" y="282" text-anchor="middle" fill="#67e8f9" font-size="10" font-weight="600" font-family="JetBrains Mono">Glue Job State Change: SUCCEEDED</text>
+
+            <!-- Fallback: Silver Iceberg CreateTable Out-of-Band Quarantine -->
+            <path id="path-iceberg-fallback" class="flow-path" d="M 1094 238 L 1094 279 L 948 279" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 4" fill="none" marker-end="url(#arrow-amber)" />
+            <text x="1186" y="274" text-anchor="end" fill="#fbbf24" font-size="9.5" font-weight="600">Fallback: CreateTable Out-of-Band Quarantine</text>
+
+            <!-- Zone B Paths -->
+            <path id="path-eb-gate" class="flow-path" d="M 204 395 L 246 395" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+
+            <!-- Fast Path (>90% routine runs) -->
+            <path id="path-gate-exit" class="flow-path" d="M 332 438 L 332 526 L 388 526" stroke="#10b981" stroke-width="2" stroke-dasharray="5 5" fill="none" marker-end="url(#arrow-green)" />
+            <text x="342" y="492" fill="#34d399" font-size="10" font-weight="700">Fast Path (&gt;90%)</text>
+            <text x="342" y="506" fill="#6ee7b7" font-size="9">Schema match &amp; timer OK</text>
+
+            <!-- Scan Path -->
+            <path id="path-gate-ddb" class="flow-path" d="M 420 395 L 470 395" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+            <text x="445" y="386" text-anchor="middle" fill="#94a3b8" font-size="9" font-weight="600">Scan Path</text>
+
+            <path id="path-ddb-sched" class="flow-path" d="M 636 395 L 674 395" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+            <path id="path-sched-scanner" class="flow-path" d="M 832 395 L 870 395" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+
+            <!-- Scanner -> Lake Formation & Atomic Commit -->
+            <path id="path-scanner-lf" class="flow-path" d="M 970 438 L 970 476 L 800 476 L 800 494" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+            <path id="path-scanner-commit" class="flow-path" d="M 1065 438 L 1065 494" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+
+            <!-- Zone C Connectors (Silver Iceberg -> Gold ETL -> DataZone -> Propagator -> Gold Table -> Consumers) -->
+            <path id="path-silver-goldetl" class="flow-path" d="M 1174 196 L 1196 196 L 1196 600 L 122 600 L 122 658" stroke="#14b8a6" stroke-width="1.8" stroke-dasharray="5 4" fill="none" marker-end="url(#arrow-cyan)" />
+            <path id="path-goldetl-dz" class="flow-path" d="M 222 702 L 260 702" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+            <path id="path-dz-prop" class="flow-path" d="M 454 702 L 492 702" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+            <path id="path-prop-goldtbl" class="flow-path" d="M 716 702 L 754 702" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow-slate)" />
+            <path id="path-goldtbl-consumer" class="flow-path" d="M 936 702 L 974 702" stroke="#10b981" stroke-width="2" fill="none" marker-end="url(#arrow-green)" />
+
+            <!-- =================================================== -->
+            <!-- ZONE A NODES                                        -->
+            <!-- =================================================== -->
+            <g id="node-edp_s3" class="svg-node" onclick="inspectNode('edp_s3')">
+              <rect class="node-bg" x="30" y="152" width="154" height="86" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+              <text x="44" y="175" fill="#94a3b8" font-size="9.5" font-weight="700" letter-spacing="0.05em">BRONZE INGEST</text>
+              <text x="44" y="195" fill="#f8fafc" font-size="12" font-weight="700">S3 Raw Bucket</text>
+              <text x="44" y="213" fill="#94a3b8" font-size="10">(Per-Tenant Drop)</text>
+              <text x="44" y="228" fill="#64748b" font-size="9" font-family="JetBrains Mono">S3/IAM Quarantined</text>
+            </g>
+
+            <g id="node-edp_sns" class="svg-node" onclick="inspectNode('edp_sns')">
+              <rect class="node-bg" x="224" y="152" width="128" height="86" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+              <text x="238" y="175" fill="#94a3b8" font-size="9.5" font-weight="700" letter-spacing="0.05em">EVENT FAN-OUT</text>
+              <text x="238" y="195" fill="#f8fafc" font-size="12" font-weight="700">SNS Topic</text>
+              <text x="238" y="213" fill="#94a3b8" font-size="10">S3 ObjectCreated</text>
+              <text x="238" y="228" fill="#64748b" font-size="9" font-family="JetBrains Mono">Async Dispatch</text>
+            </g>
+
+            <g id="node-edp_lambda" class="svg-node" onclick="inspectNode('edp_lambda')">
+              <rect class="node-bg" x="392" y="152" width="162" height="86" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+              <text x="406" y="175" fill="#94a3b8" font-size="9.5" font-weight="700" letter-spacing="0.05em">MICRO-BATCHER</text>
+              <text x="406" y="195" fill="#f8fafc" font-size="12" font-weight="700">Batch-Queue Lambda</text>
+              <text x="406" y="213" fill="#94a3b8" font-size="10">Marker + Lock State</text>
+              <text x="406" y="228" fill="#64748b" font-size="9" font-family="JetBrains Mono">Coalesces bursts</text>
+            </g>
+
+            <g id="node-edp_sched" class="svg-node" onclick="inspectNode('edp_sched')">
+              <rect class="node-bg" x="594" y="152" width="162" height="86" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+              <text x="608" y="175" fill="#94a3b8" font-size="9.5" font-weight="700" letter-spacing="0.05em">WINDOWED TRIGGER</text>
+              <text x="608" y="195" fill="#f8fafc" font-size="12" font-weight="700">EB Scheduler</text>
+              <text x="608" y="213" fill="#94a3b8" font-size="10">15m Batch Window</text>
+              <text x="608" y="228" fill="#64748b" font-size="9" font-family="JetBrains Mono">One-time schedule</text>
+            </g>
+
+            <g id="node-edp_glue" class="svg-node" onclick="inspectNode('edp_glue')">
+              <rect class="node-bg" x="796" y="152" width="180" height="86" rx="12" fill="#1e293b" stroke="#6366f1" stroke-width="1.5" />
+              <text x="810" y="175" fill="#a5b4fc" font-size="9.5" font-weight="700" letter-spacing="0.05em">SILVER ETL</text>
+              <text x="810" y="195" fill="#f8fafc" font-size="12" font-weight="700">Glue Workflow</text>
+              <text x="810" y="213" fill="#cbd5e1" font-size="10">Crawler &rarr; Dispatcher</text>
+              <text x="810" y="228" fill="#818cf8" font-size="9" font-family="JetBrains Mono">Per-Tenant Glue ETL</text>
+            </g>
+
+            <g id="node-edp_iceberg" class="svg-node" onclick="inspectNode('edp_iceberg')">
+              <rect class="node-bg" x="1016" y="152" width="158" height="86" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+              <text x="1028" y="175" fill="#7dd3fc" font-size="9.5" font-weight="700" letter-spacing="0.05em">GLUE CATALOG</text>
+              <text x="1028" y="195" fill="#f8fafc" font-size="12" font-weight="700">Silver Iceberg</text>
+              <text x="1028" y="213" fill="#cbd5e1" font-size="10">ACID Snapshot</text>
+              <text x="1028" y="228" fill="#38bdf8" font-size="9" font-family="JetBrains Mono">Default-Deny Locked</text>
+            </g>
+
+            <!-- =================================================== -->
+            <!-- ZONE B NODES                                        -->
+            <!-- =================================================== -->
+            <g id="node-gov_eb" class="svg-node" onclick="inspectNode('gov_eb')">
+              <rect class="node-bg" x="30" y="352" width="174" height="86" rx="12" fill="#0f172a" stroke="#0891b2" stroke-width="1.5" />
+              <text x="42" y="374" fill="#22d3ee" font-size="9.5" font-weight="700" letter-spacing="0.05em">1 RULE / ACCOUNT</text>
+              <text x="42" y="393" fill="#f8fafc" font-size="12" font-weight="700">EventBridge Rule</text>
+              <text x="42" y="411" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">prefix: silver-etl-*</text>
+              <text x="42" y="426" fill="#64748b" font-size="9">Quota-safe (1 of 300)</text>
+            </g>
+
+            <g id="node-gov_lambda" class="svg-node" onclick="inspectNode('gov_lambda')">
+              <rect class="node-bg" x="248" y="352" width="172" height="86" rx="12" fill="#0f172a" stroke="#0891b2" stroke-width="1.5" />
+              <text x="260" y="374" fill="#22d3ee" font-size="9.5" font-weight="700" letter-spacing="0.05em">1 GATE LAMBDA</text>
+              <text x="260" y="393" fill="#f8fafc" font-size="12" font-weight="700">Governance Gate</text>
+              <text x="260" y="411" fill="#94a3b8" font-size="10">Pure Boto3 (No Spark)</text>
+              <text x="260" y="426" fill="#64748b" font-size="9" font-family="JetBrains Mono">glue.get_table + DDB</text>
+            </g>
+
+            <g id="node-gov_exit" class="svg-node" onclick="inspectNode('gov_exit')">
+              <rect class="node-bg" x="390" y="494" width="224" height="74" rx="12" fill="#064e3b" fill-opacity="0.35" stroke="#10b981" stroke-width="1.5" />
+              <text x="404" y="516" fill="#34d399" font-size="9.5" font-weight="700" letter-spacing="0.05em">ZERO-COST FAST PATH</text>
+              <text x="404" y="536" fill="#ecfdf5" font-size="12" font-weight="700">EXIT (&lt;1s, ~$0.00)</text>
+              <text x="404" y="553" fill="#6ee7b7" font-size="9.5">No Spark boot &bull; Tags intact</text>
+            </g>
+
+            <g id="node-gov_ddb" class="svg-node" onclick="inspectNode('gov_ddb')">
+              <rect class="node-bg" x="472" y="352" width="164" height="86" rx="12" fill="#0f172a" stroke="#6366f1" stroke-width="1.5" />
+              <text x="484" y="374" fill="#a5b4fc" font-size="9.5" font-weight="700" letter-spacing="0.05em">STATE &amp; OVERRIDES</text>
+              <text x="484" y="393" fill="#f8fafc" font-size="12" font-weight="700">DynamoDB Registry</text>
+              <text x="484" y="411" fill="#94a3b8" font-size="10">Pending Scan Queue</text>
+              <text x="484" y="426" fill="#64748b" font-size="9" font-family="JetBrains Mono">Watermarks + Overrides</text>
+            </g>
+
+            <g id="node-gov_sched" class="svg-node" onclick="inspectNode('gov_sched')">
+              <rect class="node-bg" x="676" y="352" width="156" height="86" rx="12" fill="#0f172a" stroke="#0891b2" stroke-width="1.5" />
+              <text x="688" y="374" fill="#22d3ee" font-size="9.5" font-weight="700" letter-spacing="0.05em">COALESCER</text>
+              <text x="688" y="393" fill="#f8fafc" font-size="12" font-weight="700">1 Ephemeral Sched.</text>
+              <text x="688" y="411" fill="#94a3b8" font-size="10">5&ndash;10m Batch Window</text>
+              <text x="688" y="426" fill="#64748b" font-size="9" font-family="JetBrains Mono">Amortizes Spark boot</text>
+            </g>
+
+            <g id="node-gov_scanner" class="svg-node" onclick="inspectNode('gov_scanner')">
+              <rect class="node-bg" x="872" y="352" width="314" height="86" rx="12" fill="#0f172a" stroke="#a855f7" stroke-width="1.5" />
+              <text x="886" y="374" fill="#d8b4fe" font-size="9.5" font-weight="700" letter-spacing="0.05em">1 SHARED SPARK JOB</text>
+              <text x="886" y="393" fill="#f8fafc" font-size="12" font-weight="700">Shared Glue PII Scanner</text>
+              <text x="886" y="411" fill="#cbd5e1" font-size="10">3-Stage Nested Pre-Check + EntityDetector</text>
+              <text x="886" y="426" fill="#c084fc" font-size="9" font-family="JetBrains Mono">Targeted cols / Incremental LIMIT 1000</text>
+            </g>
+
+            <g id="node-gov_lf" class="svg-node" onclick="inspectNode('gov_lf')">
+              <rect class="node-bg" x="656" y="494" width="268" height="80" rx="12" fill="#0f172a" stroke="#06b6d4" stroke-width="1.5" />
+              <text x="670" y="515" fill="#22d3ee" font-size="9.5" font-weight="700" letter-spacing="0.05em">AWS LAKE FORMATION</text>
+              <text x="670" y="534" fill="#f8fafc" font-size="12" font-weight="700">Apply LF-TBAC Tags</text>
+              <text id="svg-lf-opt-line1" x="670" y="551" fill="#67e8f9" font-size="9.5" font-family="JetBrains Mono">Opt 1: 6-Tag Taxonomy (No access_level)</text>
+              <text x="670" y="565" fill="#94a3b8" font-size="9">Releases columns from Default-Deny</text>
+            </g>
+
+            <g id="node-gov_commit" class="svg-node" onclick="inspectNode('gov_commit')">
+              <rect class="node-bg" x="946" y="494" width="240" height="80" rx="12" fill="#0f172a" stroke="#6366f1" stroke-width="1.5" />
+              <text x="960" y="515" fill="#a5b4fc" font-size="9.5" font-weight="700" letter-spacing="0.05em">FAIL-CLOSED COMMIT</text>
+              <text x="960" y="534" fill="#f8fafc" font-size="12" font-weight="700">Atomic DDB Watermark</text>
+              <text x="960" y="551" fill="#cbd5e1" font-size="9.5">Updates scanned_columns &amp;</text>
+              <text x="960" y="565" fill="#818cf8" font-size="9" font-family="JetBrains Mono">last_drift_scan_time</text>
+            </g>
+
+            <!-- =================================================== -->
+            <!-- ZONE C NODES (GOLD OPENLINEAGE & CONSUMER QUERY)    -->
+            <!-- =================================================== -->
+            <g id="node-gold_etl" class="svg-node" onclick="inspectNode('gold_etl')">
+              <rect class="node-bg" x="30" y="660" width="192" height="94" rx="12" fill="#0f172a" stroke="#14b8a6" stroke-width="1.5" />
+              <text x="44" y="681" fill="#5eead4" font-size="9.5" font-weight="700" letter-spacing="0.05em">SILVER &rarr; GOLD ETL</text>
+              <text x="44" y="700" fill="#f8fafc" font-size="12" font-weight="700">Gold Glue Spark ETL</text>
+              <text x="44" y="718" fill="#cbd5e1" font-size="9.5">Standard DataFrame/SQL</text>
+              <text x="44" y="734" fill="#2dd4bf" font-size="9" font-family="JetBrains Mono">Emits OpenLineage API</text>
+            </g>
+
+            <g id="node-gold_dz" class="svg-node" onclick="inspectNode('gold_dz')">
+              <rect class="node-bg" x="262" y="660" width="192" height="94" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+              <text x="276" y="681" fill="#7dd3fc" font-size="9.5" font-weight="700" letter-spacing="0.05em">LINEAGE &amp; CATALOG</text>
+              <text x="276" y="700" fill="#f8fafc" font-size="12" font-weight="700">Amazon DataZone</text>
+              <text x="276" y="718" fill="#cbd5e1" font-size="9.5">columnLineage Facet</text>
+              <text x="276" y="734" fill="#38bdf8" font-size="9" font-family="JetBrains Mono">Business Portal + Graph</text>
+            </g>
+
+            <g id="node-gold_prop" class="svg-node" onclick="inspectNode('gold_prop')">
+              <rect class="node-bg" x="494" y="660" width="222" height="94" rx="12" fill="#0f172a" stroke="#a855f7" stroke-width="1.5" />
+              <text x="508" y="681" fill="#d8b4fe" font-size="9.5" font-weight="700" letter-spacing="0.05em">TAG PROPAGATION LOOP</text>
+              <text x="508" y="700" fill="#f8fafc" font-size="12" font-weight="700">EB + SQS + Lambda</text>
+              <text x="508" y="718" fill="#cbd5e1" font-size="9.5">30s Delay &bull; Highest-Wins</text>
+              <text x="508" y="734" fill="#c084fc" font-size="9" font-family="JetBrains Mono">Boto3 add_lf_tags_to_resource</text>
+            </g>
+
+            <g id="node-gold_tbl" class="svg-node" onclick="inspectNode('gold_tbl')">
+              <rect class="node-bg" x="756" y="660" width="180" height="94" rx="12" fill="#0f172a" stroke="#6366f1" stroke-width="1.5" />
+              <text x="770" y="681" fill="#a5b4fc" font-size="9.5" font-weight="700" letter-spacing="0.05em">CURATED LAYER</text>
+              <text x="770" y="700" fill="#f8fafc" font-size="12" font-weight="700">Gold Iceberg Table</text>
+              <text x="770" y="718" fill="#cbd5e1" font-size="9.5">data_tier=gold + PII</text>
+              <text id="svg-gold-opt-line" x="770" y="734" fill="#818cf8" font-size="9" font-family="JetBrains Mono">Opt 1: 6-Tag Inherited</text>
+            </g>
+
+            <g id="node-gold_consumer" class="svg-node" onclick="inspectNode('gold_consumer')">
+              <rect class="node-bg" x="976" y="660" width="210" height="94" rx="12" fill="#064e3b" fill-opacity="0.4" stroke="#10b981" stroke-width="1.5" />
+              <text x="990" y="681" fill="#34d399" font-size="9.5" font-weight="700" letter-spacing="0.05em">QUERY ENFORCEMENT</text>
+              <text x="990" y="700" fill="#ecfdf5" font-size="12" font-weight="700">Athena / EMR / Redshift</text>
+              <text x="990" y="718" fill="#a7f3d0" font-size="9.5">LF-TBAC SELECT Filter</text>
+              <text x="990" y="734" fill="#6ee7b7" font-size="9" font-family="JetBrains Mono">Allowed shown; Unscanned hidden</text>
+            </g>
+
+            <!-- Animated Glowing Packet -->
+            <g id="packet-group" style="display:none;">
+              <circle id="packet-halo" cx="0" cy="0" r="11" fill="#38bdf8" fill-opacity="0.3" />
+              <circle id="packet-core" cx="0" cy="0" r="5.5" fill="#ffffff" stroke="#38bdf8" stroke-width="2.5" />
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Live Execution Telemetry & Node Inspector -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Telemetry (2 cols) -->
+        <div class="lg:col-span-2 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span id="telemetry-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                Scenario 1 &bull; Step 1/8
+              </span>
+              <span id="telemetry-opt-pill" class="text-xs font-mono text-slate-400">
+                Mode: Option 1 (6-Tag)
+              </span>
+            </div>
+            <h3 id="telemetry-title" class="text-base font-bold text-white">Day 1: New Table Onboarding</h3>
+            <p id="telemetry-narrative" class="text-sm text-slate-300 mt-1.5 leading-relaxed">Initializing scenario...</p>
+          </div>
+          <div class="w-full bg-slate-950 rounded-full h-2 overflow-hidden border border-slate-800">
+            <div id="telemetry-progress" class="bg-gradient-to-r from-cyan-500 to-indigo-500 h-full transition-all duration-300" style="width: 12%"></div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+            <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl p-3">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Est. Latency</div>
+              <div id="metric-latency" class="text-sm font-mono font-bold text-cyan-300 mt-1">~6–10 min</div>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl p-3">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Governance Cost</div>
+              <div id="metric-cost" class="text-sm font-mono font-bold text-emerald-300 mt-1">Amortized Spark</div>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl p-3">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Scan Scope</div>
+              <div id="metric-scope" class="text-sm font-mono font-bold text-indigo-300 mt-1">All Columns</div>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl p-3">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Security Posture</div>
+              <div id="metric-security" class="text-sm font-mono font-bold text-emerald-400 mt-1">Default-Deny</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Node Inspector (1 col) -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Node Inspector</span>
+            <span class="text-[11px] text-slate-500">Click any SVG node</span>
+          </div>
+          <h3 id="inspector-title" class="text-base font-bold text-white">1 Governance Gate Lambda</h3>
+          <p id="inspector-desc" class="text-xs text-slate-300 leading-relaxed">
+            Pure Boto3 Python Lambda triggered by EventBridge upon Glue ETL completion. Calls glue.get_table() and compares against the DynamoDB Registry in &lt;1 second.
+          </p>
+          <div class="space-y-2 pt-2 border-t border-slate-800">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-400">AWS Quota Impact:</span>
+              <span id="inspector-quota" class="font-mono text-emerald-300 font-semibold">1 Lambda / Account</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-400">Cost Profile:</span>
+              <span id="inspector-cost" class="font-mono text-cyan-300 font-semibold">~$0.00 / routine run</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- COMPREHENSIVE BOTTOM DOCUMENTATION ON TAB 1 (SECTIONS A, B, C, D)   -->
+      <!-- =================================================================== -->
+      <div id="tab1-comprehensive-docs" class="space-y-6 pt-3 border-t border-slate-800">
+        <!-- Rendered dynamically by renderTab1ComprehensiveDocs() -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: INTERACTIVE TAG MODEL & QUERY SIMULATOR                        -->
+    <!-- ===================================================================== -->
+    <section id="tab-simulator" class="tab-panel space-y-6">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base font-bold text-white">Interactive Catalog Inheritance &amp; LF-TBAC Query Simulator</h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Select a Consumer Persona and toggle between Option 1 and Option 2 to see which columns are projected, denied by Default-Deny, or quarantined.
+            </p>
+          </div>
+          <!-- Option 2 Anti-Pattern Toggle -->
+          <div id="antipattern-box" class="hidden items-center gap-3 bg-rose-950/40 border border-rose-500/40 rounded-xl px-3.5 py-2">
+            <label class="flex items-center gap-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="toggle-antipattern" onchange="renderSimulator()" class="w-4 h-4 rounded border-rose-500 bg-slate-900 text-rose-500 focus:ring-rose-500" />
+              <div>
+                <div class="text-xs font-bold text-rose-300">Simulate DB-Level <code class="font-mono">access_level</code> Anti-Pattern</div>
+                <div class="text-[10px] text-rose-400/80">Demonstrates unintended inheritance leak on unscanned columns</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- 3 Consumer Personas -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <button type="button" onclick="selectPersona('analyst')" id="persona-analyst" class="persona-btn text-left p-3.5 rounded-xl border transition-all bg-cyan-500/15 border-cyan-500/50">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white">Standard Business Analyst</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-950 text-cyan-300">No PII</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Queries non-PII internal/public operational data only.</p>
+          </button>
+
+          <button type="button" onclick="selectPersona('marketing')" id="persona-marketing" class="persona-btn text-left p-3.5 rounded-xl border transition-all bg-slate-950/60 border-slate-800 hover:border-slate-700">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white">Marketing &amp; CRM Consumer</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-950 text-indigo-300">Selective PII</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Allowed contact &amp; name PII; blocked from gov_id/financial.</p>
+          </button>
+
+          <button type="button" onclick="selectPersona('compliance')" id="persona-compliance" class="persona-btn text-left p-3.5 rounded-xl border transition-all bg-slate-950/60 border-slate-800 hover:border-slate-700">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white">Compliance / Legal / HR</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-950 text-amber-300">Full Access</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Full classified PII access, yet still blocked from unscanned columns.</p>
+          </button>
+        </div>
+      </div>
+
+      <!-- Anti-Pattern Warning Banner -->
+      <div id="antipattern-alert" class="hidden bg-rose-950/60 border border-rose-500/60 rounded-2xl p-4 flex items-start gap-3">
+        <svg class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <div class="text-xs text-rose-200 space-y-1">
+          <div class="font-bold text-rose-300">SECURITY LEAK DETECTED: Database-Level <code class="font-mono">access_level</code> Inheritance Anti-Pattern</div>
+          <p>Because <code class="font-mono bg-rose-900/60 px-1 rounded">access_level=tier_2_internal</code> was attached at the Database level (<code class="font-mono">silver_db</code>), newly evolved column <code class="font-mono font-bold">promo_code</code> automatically inherited it before the PII scanner ran! Without a column-only <code class="font-mono">pii</code> lock, unscanned data leaks immediately.</p>
+        </div>
+      </div>
+
+      <!-- Main Simulator Split View -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h3 class="text-sm font-bold text-white">Glue Catalog &amp; LF-TBAC Inheritance Tree</h3>
+            <span id="sim-mode-badge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              Option 1: 6-Tag Model
+            </span>
+          </div>
+          <div class="bg-slate-950/90 border border-indigo-500/40 rounded-xl p-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold uppercase">Database</span>
+                <span class="font-mono text-sm font-bold text-white">silver_db</span>
+              </div>
+              <div id="db-tags-container" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+          <div class="ml-4 sm:ml-6 pl-4 border-l-2 border-slate-700 space-y-3">
+            <div class="bg-slate-950/90 border border-cyan-500/40 rounded-xl p-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-bold uppercase">Table</span>
+                  <span class="font-mono text-sm font-bold text-white">customer_orders</span>
+                </div>
+                <div id="table-tags-container" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+            <div class="ml-3 sm:ml-5 pl-4 border-l-2 border-slate-800 space-y-2.5" id="columns-container"></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">Active Lake Formation Grant</h3>
+              <span class="text-[10px] font-mono text-slate-400">SELECT Permission</span>
+            </div>
+            <pre id="lf-grant-code" class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs font-mono text-cyan-300 overflow-x-auto leading-relaxed"></pre>
+            <div id="lf-grant-summary" class="text-xs text-slate-300 leading-relaxed"></div>
+          </div>
+
+          <div class="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-5 space-y-2.5">
+            <div class="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              Zero-Trust Column Lock Guarantee
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Notice that <code class="font-mono text-amber-300">promo_code</code> (newly evolved, unscanned) stays <strong class="text-rose-400">DENIED</strong> even for the <strong>Compliance / Legal / HR (Full Access)</strong> role.
+            </p>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              <strong>Why?</strong> Because <code class="font-mono text-cyan-300">pii</code> is strictly <strong>Column-Only</strong> (never attached at DB or Table level), and every consumer grant—including Full Access—must explicitly require <code class="font-mono text-emerald-300">pii IN ['false', 'true']</code>. Until the post-ETL scanner inspects <code class="font-mono">promo_code</code> and attaches a <code class="font-mono">pii</code> tag, Lake Formation hides it by default.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: OPTION 1 VS OPTION 2 — RATIONALE, PROS & CONS                  -->
+    <!-- ===================================================================== -->
+    <section id="tab-comparison" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-900/90 border border-cyan-500/40 rounded-2xl p-6 space-y-4 shadow-xl">
+          <div>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">Recommended Green-Field</span>
+            <h2 class="text-lg font-bold text-white mt-2">Option 1: Attribute-Driven 6-Tag Model</h2>
+            <p class="text-xs text-cyan-300 font-mono mt-0.5">Without explicit access_level tag</p>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Core Rationale</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Cleanly separates <strong>what the data is</strong> (intrinsic attributes: <code class="font-mono text-cyan-300">data_tier</code>, <code class="font-mono text-cyan-300">source_domain</code>, <code class="font-mono text-cyan-300">classification_status</code>, <code class="font-mono text-cyan-300">data_classification</code>, <code class="font-mono text-cyan-300">pii</code>, <code class="font-mono text-cyan-300">pii_type</code>) from <strong>who gets access</strong> (LF-TBAC role grants). Eliminates tag redundancy and prevents policy drift when business roles change.
+            </p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="space-y-2">
+              <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Pros</h4>
+              <ul class="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
+                <li>Zero tag redundancy; single source of truth for sensitivity.</li>
+                <li>Role changes only update LF grants—never require re-tagging catalog objects.</li>
+                <li>Minimal tag footprint (6 tags) simplifies Lake Formation evaluation.</li>
+                <li>Cleaner OpenLineage Gold propagation (propagate raw PII facts only).</li>
+              </ul>
+            </div>
+            <div class="space-y-2">
+              <h4 class="text-xs font-bold text-rose-400 uppercase tracking-wider">Cons</h4>
+              <ul class="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
+                <li>Requires deprecating or mapping away from legacy <code class="font-mono">access_level</code> tags.</li>
+                <li>Slightly more verbose LF-TBAC grant expressions.</li>
+                <li>Auditors accustomed to "Tier 1 / Tier 2" labels need a mapping guide.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-indigo-500/40 rounded-2xl p-6 space-y-4 shadow-xl">
+          <div>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Enterprise Standard Alignment</span>
+            <h2 class="text-lg font-bold text-white mt-2">Option 2: Explicit <code class="font-mono text-indigo-300">access_level</code> Tag Model</h2>
+            <p class="text-xs text-indigo-300 font-mono mt-0.5">Evolution of existing organizational standard (7 Tags)</p>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Core Rationale</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Preserves compatibility with existing enterprise governance frameworks that standardize on an explicit <code class="font-mono text-indigo-300">access_level</code> tier taxonomy (<code class="font-mono">tier_1_public</code>, <code class="font-mono">tier_2_internal</code>, <code class="font-mono">tier_3_pii_contact</code>, <code class="font-mono">tier_4_restricted</code>) while still enforcing column-level <code class="font-mono">pii</code> locks.
+            </p>
+          </div>
+          <div class="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-200">
+            <strong class="text-amber-300">Critical Architectural Guardrail:</strong> Never attach <code class="font-mono">access_level</code> at the <strong>Database</strong> level. It must be Table/Column only and always paired with the column-only <code class="font-mono">pii</code> lock.
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="space-y-2">
+              <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Pros</h4>
+              <ul class="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
+                <li>Direct continuity with existing organizational governance standards &amp; audits.</li>
+                <li>Intuitive for business stewards who already think in explicit access tiers.</li>
+                <li>Simpler 1-to-1 mapping of IAM roles to tier-based access policies.</li>
+              </ul>
+            </div>
+            <div class="space-y-2">
+              <h4 class="text-xs font-bold text-rose-400 uppercase tracking-wider">Cons</h4>
+              <ul class="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
+                <li>Couples data classification with access policy; scanner &amp; Gold propagator must sync <code class="font-mono">access_level</code>.</li>
+                <li>Risk of accidental DB-level attachment causing inheritance leaks if IaC guardrails fail.</li>
+                <li>Higher tag maintenance overhead when access tier definitions evolve.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Executive Comparison Matrix -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+        <div class="px-6 py-4 border-b border-slate-800">
+          <h3 class="text-sm font-bold text-white">Executive Comparison Matrix</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-950/80 text-slate-400 uppercase tracking-wider text-[11px]">
+                <th class="py-3.5 px-6 font-semibold">Evaluation Dimension</th>
+                <th class="py-3.5 px-6 font-semibold text-cyan-300">Option 1 (6-Tag Attribute-Driven)</th>
+                <th class="py-3.5 px-6 font-semibold text-indigo-300">Option 2 (Explicit <code class="font-mono">access_level</code>)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/80 text-slate-300">
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6 font-semibold text-white">Default-Deny Safety</td>
+                <td class="py-3.5 px-6"><span class="text-emerald-400 font-semibold">High (Native)</span> — Enforced via column-only <code class="font-mono">pii</code> + revoked <code class="font-mono">IAMAllowedPrincipals</code>.</td>
+                <td class="py-3.5 px-6"><span class="text-emerald-400 font-semibold">High (With Guardrail)</span> — Safe only when <code class="font-mono">access_level</code> is banned from DB scope &amp; paired with <code class="font-mono">pii</code>.</td>
+              </tr>
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6 font-semibold text-white">Schema Evolution Protection</td>
+                <td class="py-3.5 px-6">New columns have no <code class="font-mono">pii</code> tag &rarr; automatically invisible to all roles until scanned.</td>
+                <td class="py-3.5 px-6">Protected if grants require <code class="font-mono">pii IN ['false','true']</code>; leaks if relying solely on inherited <code class="font-mono">access_level</code>.</td>
+              </tr>
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6 font-semibold text-white">Alignment with Existing Standards</td>
+                <td class="py-3.5 px-6">Moderate — Requires translating legacy tier names to attribute combinations.</td>
+                <td class="py-3.5 px-6"><span class="text-emerald-400 font-semibold">High</span> — Directly preserves existing enterprise <code class="font-mono">access_level</code> taxonomy.</td>
+              </tr>
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6 font-semibold text-white">Policy Maintainability</td>
+                <td class="py-3.5 px-6"><span class="text-emerald-400 font-semibold">Excellent</span> — Changing role access only updates LF grants, never catalog tags.</td>
+                <td class="py-3.5 px-6">Moderate — Redefining tiers may require bulk re-tagging across Silver/Gold columns.</td>
+              </tr>
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6 font-semibold text-white">Tag Maintenance Overhead</td>
+                <td class="py-3.5 px-6"><span class="text-emerald-400 font-semibold">Low</span> — 6 orthogonal tags; scanner writes raw detection facts.</td>
+                <td class="py-3.5 px-6">Medium — 7 tags; scanner must also derive and synchronize <code class="font-mono">access_level</code>.</td>
+              </tr>
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6 font-semibold text-white">OpenLineage Gold Propagation Complexity</td>
+                <td class="py-3.5 px-6"><span class="text-emerald-400 font-semibold">Simple</span> — Propagator Lambda only resolves highest-sensitivity <code class="font-mono">data_classification</code> + <code class="font-mono">pii</code>/<code class="font-mono">pii_type</code>.</td>
+                <td class="py-3.5 px-6">Moderate — Propagator Lambda must also recompute &amp; apply the winning <code class="font-mono">access_level</code> tier on derived Gold columns.</td>
+              </tr>
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6 font-semibold text-white">Recommended Fit</td>
+                <td class="py-3.5 px-6">Best for clean, scalable LF-TBAC architectures with minimal operational drift.</td>
+                <td class="py-3.5 px-6">Best when corporate compliance strictly mandates an explicit <code class="font-mono">access_level</code> tag.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: TAGGING PROCESS & 3-STAGE SCANNER DEEP DIVE                    -->
+    <!-- ===================================================================== -->
+    <section id="tab-deepdive" class="tab-panel space-y-6">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">End-to-End Tagging Process: Option 1 vs Option 2</h2>
+            <p class="text-xs text-slate-400 mt-0.5">How tags are attached, updated, and propagated across all 6 lakehouse lifecycle stages.</p>
+          </div>
+          <span id="deepdive-opt-badge" class="px-3 py-1 rounded-lg text-xs font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 self-start">
+            Highlighting: Option 1
+          </span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="lifecycle-cards"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-white">3-Stage Nested Data Pre-Check Pipeline</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Prevents AWS Glue EntityDetector from failing or missing PII inside complex JSON/XML/Struct blobs.</p>
+          </div>
+          <div class="space-y-3">
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-4 flex gap-3.5">
+              <div class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-300 font-mono font-bold text-xs flex items-center justify-center shrink-0">S1</div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h4 class="text-xs font-bold text-white">Stage 1: Catalog Metadata Gate</h4>
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-mono">0 Bytes Read</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Inspects Glue Catalog column types. Any complex type (<code class="font-mono text-amber-300">struct</code>, <code class="font-mono text-amber-300">array</code>, <code class="font-mono text-amber-300">map</code>) immediately skips EntityDetector and is quarantined (<code class="font-mono">classification_status=quarantined</code>, <code class="font-mono">data_classification=restricted</code>).
+                </p>
+              </div>
+            </div>
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-4 flex gap-3.5">
+              <div class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-300 font-mono font-bold text-xs flex items-center justify-center shrink-0">S2</div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h4 class="text-xs font-bold text-white">Stage 2: Sampled STRING Pre-Check</h4>
+                  <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-mono">Heuristic Filter</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Samples up to 1,000 rows of <code class="font-mono">STRING</code> columns. If average/max length <code class="font-mono text-amber-300">&gt;2,000 chars</code> or <code class="font-mono text-amber-300">&ge;20%</code> of sampled values match JSON (<code class="font-mono">{...}</code>) or XML (<code class="font-mono">&lt;...&gt;</code>) patterns, the column is flagged as an unparsed blob and quarantined for Steward review.
+                </p>
+              </div>
+            </div>
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-4 flex gap-3.5">
+              <div class="w-8 h-8 rounded-lg bg-purple-500/20 text-purple-300 font-mono font-bold text-xs flex items-center justify-center shrink-0">S3</div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h4 class="text-xs font-bold text-white">Stage 3: Flat STRING EntityDetector</h4>
+                  <span class="px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 text-[10px] font-mono">ML PII Scan</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Only clean, flat <code class="font-mono">STRING</code> columns proceed to AWS Glue <code class="font-mono text-purple-300">EntityDetector</code>. Detected entities map directly to <code class="font-mono">pii=true</code> + <code class="font-mono">pii_type</code> (and <code class="font-mono">access_level</code> in Option 2). Clean columns receive <code class="font-mono">pii=false</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-white">DynamoDB Governance Registry Schema</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Tracks schema watermarks, drift timers, and Steward Overrides.</p>
+          </div>
+          <pre class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed"><span class="text-slate-500">// Table Watermark &amp; Scan State Record</span>
+{
+  <span class="text-cyan-300">"table_id"</span>: <span class="text-emerald-300">"silver_db.customer_orders"</span>,
+  <span class="text-cyan-300">"scanned_columns"</span>: [
+    <span class="text-emerald-300">"order_id"</span>, <span class="text-emerald-300">"customer_email"</span>, <span class="text-emerald-300">"gov_id_number"</span>
+  ],
+  <span class="text-cyan-300">"last_drift_scan_time"</span>: <span class="text-emerald-300">"2026-12-01T02:15:00Z"</span>,
+  <span class="text-cyan-300">"last_scanned_snapshot_id"</span>: <span class="text-amber-300">"8923410982341092"</span>,
+  <span class="text-cyan-300">"drift_interval_days"</span>: <span class="text-amber-300">14</span>,
+  <span class="text-cyan-300">"scan_status"</span>: <span class="text-emerald-300">"COMPLETED"</span>,
+  <span class="text-cyan-300">"steward_overrides"</span>: {
+    <span class="text-cyan-300">"raw_json_blob"</span>: {
+      <span class="text-cyan-300">"classification_status"</span>: <span class="text-emerald-300">"steward_approved"</span>,
+      <span class="text-cyan-300">"pii"</span>: <span class="text-emerald-300">"false"</span>,
+      <span class="text-cyan-300">"approved_by"</span>: <span class="text-emerald-300">"data-steward@corp.io"</span>
+    }
+  }
+}</pre>
+          <div class="text-[11px] text-slate-400 bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+            <strong class="text-indigo-300">Steward Override Escape Hatch:</strong> Overrides stored in DynamoDB take precedence over automated ML scans, preventing false positives from re-quarantining approved columns on Day 14 drift scans.
+          </div>
+        </div>
+      </div>
+
+      <!-- AWS Service Quota Guardrails Table -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+        <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-white">AWS Service Quota Guardrails (Multi-Tenant Scaling)</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Why the post-ETL Governance Gate uses shared account-wide resources instead of per-tenant pipelines.</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Quota-Safe Design</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-950/80 text-slate-400 uppercase tracking-wider text-[11px]">
+                <th class="py-3 px-6 font-semibold">AWS Service Resource</th>
+                <th class="py-3 px-6 font-semibold">Default Account Limit</th>
+                <th class="py-3 px-6 font-semibold">Governance Extension Footprint</th>
+                <th class="py-3 px-6 font-semibold">Scaling Impact</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/80 text-slate-300">
+              <tr>
+                <td class="py-3 px-6 font-semibold text-white">EventBridge Rules (per bus)</td>
+                <td class="py-3 px-6 font-mono text-amber-300">300</td>
+                <td class="py-3 px-6 font-mono text-emerald-400">1 Rule (prefix: silver-etl-*)</td>
+                <td class="py-3 px-6">0.3% of limit regardless of tenant count.</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-6 font-semibold text-white">AWS Glue Workflows</td>
+                <td class="py-3 px-6 font-mono text-amber-300">500</td>
+                <td class="py-3 px-6 font-mono text-emerald-400">0 New Workflows</td>
+                <td class="py-3 px-6">Preserves quota entirely for per-tenant EDP ingestion.</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-6 font-semibold text-white">AWS Glue Triggers</td>
+                <td class="py-3 px-6 font-mono text-amber-300">1,000</td>
+                <td class="py-3 px-6 font-mono text-emerald-400">0 New Triggers</td>
+                <td class="py-3 px-6">EventBridge + Ephemeral Scheduler replace Glue Triggers.</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-6 font-semibold text-white">AWS Glue Crawlers</td>
+                <td class="py-3 px-6 font-mono text-amber-300">1,000</td>
+                <td class="py-3 px-6 font-mono text-emerald-400">0 New Crawlers</td>
+                <td class="py-3 px-6">Reuses Iceberg metadata via pure Boto3 <code class="font-mono">glue.get_table</code>.</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-6 font-semibold text-white">AWS Glue Jobs</td>
+                <td class="py-3 px-6 font-mono text-amber-300">1,000</td>
+                <td class="py-3 px-6 font-mono text-emerald-400">1 Shared PII Scanner Job</td>
+                <td class="py-3 px-6">Processes queued tables in 5–10m batches across all tenants.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-800/80 py-4 text-center text-xs text-slate-500">
+    AWS Lakehouse Data Governance Framework &bull; Interactive Architecture &amp; LF-TBAC Visualizer
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT: STATE, ANIMATION ENGINE, SIMULATOR & UI LOGIC             -->
+  <!-- ===================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // GLOBAL STATE
+    // -----------------------------------------------------------------------
+    let currentOption = 1; // 1 = Option 1 (6-Tag), 2 = Option 2 (+ access_level)
+    let currentTab = 'tab-pipeline';
+    let currentPersona = 'analyst';
+    let selectedGrantLevel = 1; // 0..5 (default Level 2: Standard Internal Business Analyst)
+    let grantCodeMode = 'readable'; // 'readable' | 'cli'
+
+    // Pipeline Animation State
+    let currentScenarioIdx = 0;
+    let currentStepIdx = 0;
+    let isPlaying = true;
+    let animFrameId = null;
+    let stepStartTime = null;
+    const STEP_DURATION_MS = 1800;
+
+    // -----------------------------------------------------------------------
+    // NODE METADATA (FOR INSPECTOR CARD — ALL 4 BANDS)
+    // -----------------------------------------------------------------------
+    const NODE_INFO = {
+      gov_iac: {
+        title: 'Terraform / CDK DB Provisioning (T0)',
+        desc: 'Provisions silver_db and gold_db with baseline inherited tags: data_tier (silver|gold) and source_domain (finance|crm|hr|operations|marketing). Enforces strict IaC guardrail banning pii (and access_level in Option 2) at Database scope.',
+        quota: 'Terraform / CDK Managed',
+        cost: '$0.00 (Catalog metadata)'
+      },
+      edp_s3: {
+        title: 'S3 Raw Bucket (Per-Tenant Bronze)',
+        desc: 'Landing zone for raw tenant files (Bronze layer). Completely quarantined via S3 bucket policies and IAM—never exposed to Lake Formation consumer queries.',
+        quota: '1 Bucket / Tenant',
+        cost: 'Standard S3 Storage'
+      },
+      edp_sns: {
+        title: 'SNS Topic (Event Fan-Out)',
+        desc: 'Receives S3 ObjectCreated notifications and fans out events asynchronously to the Batch-Queue Lambda.',
+        quota: '100,000 Topics / Account',
+        cost: '$0.50 / 1M requests'
+      },
+      edp_lambda: {
+        title: 'Batch-Queue Lambda',
+        desc: 'Coalesces burst file drops using per-table markers and a winner-take-all lock key to schedule a single 15-minute batch window.',
+        quota: 'Shared Lambda Pool',
+        cost: 'Fractions of a cent'
+      },
+      edp_sched: {
+        title: 'EventBridge Scheduler (15m Window)',
+        desc: 'One-shot schedule created per active batch window; fires once at window end and self-deletes.',
+        quota: '1M Schedules / Account',
+        cost: '$1.00 / 1M invocations'
+      },
+      edp_glue: {
+        title: 'Per-Tenant Glue Workflow & ETL',
+        desc: 'Runs event-driven crawler, dispatcher, and per-tenant Spark ETL (MaxConcurrentRuns=1) to transform Bronze payloads into Silver Iceberg tables.',
+        quota: '500 Workflows / 1k Triggers',
+        cost: 'Glue 6.0 ($0.308/DPU-hr)'
+      },
+      edp_iceberg: {
+        title: 'Silver Iceberg Table (Glue Catalog)',
+        desc: 'ACID-compliant Apache Iceberg table. Under Default-Deny posture, new tables or schema-evolved columns remain invisible until LF-TBAC tags are applied.',
+        quota: '10M Tables / Catalog',
+        cost: 'Minimal S3 + Catalog'
+      },
+      gov_eb: {
+        title: '1 Account-Wide EventBridge Rule',
+        desc: 'Matches Glue Job State Change = SUCCEEDED for prefix "silver-etl-*". Uses just 1 rule for hundreds of tenants, avoiding the 300-rule default limit.',
+        quota: '1 of 300 Rules / Bus',
+        cost: '$1.00 / 1M events'
+      },
+      gov_lambda: {
+        title: '1 Governance Gate Lambda',
+        desc: 'Pure Boto3 Python Lambda. Calls glue.get_table() and compares current catalog schema & drift timer against DynamoDB in <1 second with zero Spark overhead.',
+        quota: '1 Lambda / Account',
+        cost: '~$0.00 / routine run'
+      },
+      gov_exit: {
+        title: 'Zero-Cost Fast Path EXIT',
+        desc: 'Taken by >90% of routine micro-batches when no new columns exist and the 14-day drift window has not expired. Exits in <1s without booting Spark.',
+        quota: '0 Glue DPUs used',
+        cost: '~$0.00'
+      },
+      gov_ddb: {
+        title: 'DynamoDB Governance Registry',
+        desc: 'Stores pending scan queue, scanned_columns watermarks, last_drift_scan_time, and Data Steward Override exemptions.',
+        quota: '1 Table / Account',
+        cost: 'On-Demand (~$1/mo)'
+      },
+      gov_sched: {
+        title: '1 Ephemeral EventBridge Scheduler',
+        desc: 'Coalesces 10–50 concurrent tenant scan requests over a 5–10 minute window into a single Shared Glue PII Scanner execution.',
+        quota: '1 Active Schedule',
+        cost: 'Negligible'
+      },
+      gov_scanner: {
+        title: '1 Shared Glue PII Scanner (Spark)',
+        desc: 'Drains all queued tables in one Spark job. Runs 3-Stage Nested Pre-Check (Catalog -> Sampled String -> Flat EntityDetector) on targeted columns only.',
+        quota: '1 Shared Glue Job',
+        cost: 'Amortized across tenants'
+      },
+      gov_lf: {
+        title: 'AWS Lake Formation (Apply LF-TBAC Tags)',
+        desc: 'Applies verified table & column tags (Option 1: 6-tag taxonomy; Option 2: + explicit access_level) releasing authorized columns from Default-Deny.',
+        quota: 'Account-Wide Catalog',
+        cost: 'No extra LF-TBAC fee'
+      },
+      gov_commit: {
+        title: 'Atomic DynamoDB Watermark Commit',
+        desc: 'Executed exclusively by the PII Scanner after LF tags succeed. If the scanner crashes mid-flight, watermarks stay unchanged so columns are retried safely.',
+        quota: 'Fail-Closed Guardrail',
+        cost: 'Included in DDB'
+      },
+      gold_etl: {
+        title: 'Gold Glue Spark ETL (Standard DataFrame/SQL)',
+        desc: 'Curates Silver tables into Gold Iceberg datasets using standard Spark DataFrames/SQL (avoiding opaque DynamicFrames) with OpenLineageSparkListener enabled to emit column-level lineage to DataZone.',
+        quota: 'Per-Domain Gold Jobs',
+        cost: 'Glue Spark DPU-hr'
+      },
+      gold_dz: {
+        title: 'Amazon DataZone (OpenLineage Graph)',
+        desc: 'Business governance plane sitting on top of Glue Catalog. Stores OpenLineage COMPLETE events including the columnLineage facet mapping upstream Silver columns to downstream Gold columns.',
+        quota: '1 Domain / Enterprise',
+        cost: 'DataZone Metadata Pricing'
+      },
+      gold_prop: {
+        title: 'EB + SQS (30s Delay) + Tag Propagator Lambda',
+        desc: 'Triggered on Gold Glue SUCCEEDED. Waits 30s in SQS for DataZone ingestion, fetches columnLineage via get_lineage_event, resolves highest-sensitivity-wins tags, and calls lakeformation:AddLFTagsToResource.',
+        quota: '1 Shared Lambda + 1 SQS',
+        cost: '~$0.00 / Gold run'
+      },
+      gold_tbl: {
+        title: 'Gold Iceberg Table (LF-TBAC Tagged)',
+        desc: 'Curated analytics table inheriting data_tier=gold from gold_db plus propagated column-level pii, pii_type, data_classification (and access_level in Option 2).',
+        quota: '10M Tables / Catalog',
+        cost: 'Standard S3 + Catalog'
+      },
+      gold_consumer: {
+        title: 'Consumer Query Engines (Athena / EMR / Redshift / QuickSight)',
+        desc: 'Enforces Lake Formation LF-TBAC SELECT expressions dynamically at query planning time. Allowed columns project cleanly; unscanned evolved columns & quarantined blobs remain 100% hidden.',
+        quota: 'Native LF-TBAC Engine',
+        cost: '$0.00 extra query fee'
+      }
+    };
+
+    // -----------------------------------------------------------------------
+    // 7 ANIMATED PIPELINE SCENARIOS
+    // -----------------------------------------------------------------------
+    const SCENARIOS = [
+      {
+        name: 'Day 1: New Table Onboarding',
+        color: '#38bdf8',
+        nodeClass: 'active-node',
+        latency: '~6–10 min',
+        cost: 'Amortized Spark',
+        scope: 'All Columns',
+        security: 'Default-Deny -> Released',
+        steps: [
+          { node: 'gov_iac', path: 'path-iac-silver', text: 'T0: Terraform provisions silver_db with data_tier=silver & source_domain=finance (never pii or access_level at DB).' },
+          { node: 'edp_s3', path: 'path-s3-sns', text: 'T1: New tenant raw files land in S3 Bronze bucket (quarantined via S3/IAM).' },
+          { node: 'edp_lambda', path: 'path-batch-sched', text: 'SNS triggers Batch-Queue Lambda, setting a 15-minute EventBridge Scheduler window.' },
+          { node: 'edp_glue', path: 'path-glue-iceberg', text: 'T2: Per-tenant Glue ETL commits the brand-new Silver Iceberg table. Table is 100% invisible (Default-Deny).' },
+          { node: 'gov_eb', path: 'path-glue-eb', text: 'Glue SUCCEEDED event hits the single account-wide EventBridge Rule (prefix: silver-etl-*).' },
+          { node: 'gov_lambda', path: 'path-eb-gate', text: 'Governance Gate Lambda sees table_id is missing from DynamoDB Registry (Day 1 onboarding).' },
+          { node: 'gov_ddb', path: 'path-gate-ddb', text: 'Lambda queues table into DynamoDB Pending Queue and sets 1 Ephemeral Scheduler (5–10m out).' },
+          { node: 'gov_scanner', path: 'path-sched-scanner', text: 'T3: Shared Glue PII Scanner runs 3-Stage Pre-Check + EntityDetector across all columns.' },
+          { node: 'gov_lf', path: 'path-scanner-lf', text: 'Lake Formation applies verified tags, releasing authorized columns, followed by atomic DDB watermark commit.' }
+        ]
+      },
+      {
+        name: 'Routine Micro-Batch (>90% Fast Path)',
+        color: '#10b981',
+        nodeClass: 'active-node-green',
+        latency: '< 1 second',
+        cost: '~$0.00 (No Spark)',
+        scope: '0 Columns Scanned',
+        security: 'Existing Tags Intact',
+        steps: [
+          { node: 'edp_s3', path: 'path-s3-sns', text: 'Routine 15-minute micro-batch arrives in Bronze S3 bucket.' },
+          { node: 'edp_glue', path: 'path-glue-iceberg', text: 'Per-tenant Glue ETL appends new rows to Silver Iceberg table with identical schema.' },
+          { node: 'gov_eb', path: 'path-glue-eb', text: 'Glue SUCCEEDED event routes through the single account-wide EventBridge Rule.' },
+          { node: 'gov_lambda', path: 'path-eb-gate', text: 'Governance Gate Lambda calls glue.get_table(): schema matches scanned_columns and 14-day drift timer is valid.' },
+          { node: 'gov_exit', path: 'path-gate-exit', text: 'T4 FAST PATH EXIT! Lambda returns in <1s for ~$0.00. No Spark cluster booted; existing LF-TBAC tags remain active.' }
+        ]
+      },
+      {
+        name: 'Schema Evolution (+1 New Column: promo_code)',
+        color: '#818cf8',
+        nodeClass: 'active-node-indigo',
+        latency: '~5–8 min',
+        cost: '1-Col Targeted Scan',
+        scope: 'promo_code ONLY',
+        security: 'New Col Hidden Until Scan',
+        steps: [
+          { node: 'edp_glue', path: 'path-glue-iceberg', text: 'T5: Upstream schema evolves: Glue ETL adds new column "promo_code" to Silver Iceberg table.' },
+          { node: 'edp_iceberg', path: 'path-glue-eb', text: 'Existing columns continue serving BI queries; "promo_code" lacks a column-only pii tag so it stays hidden.' },
+          { node: 'gov_lambda', path: 'path-eb-gate', text: 'Gate Lambda diffs Catalog vs DynamoDB scanned_columns and detects 1 unscanned column: promo_code.' },
+          { node: 'gov_ddb', path: 'path-gate-ddb', text: 'Lambda queues ONLY ["promo_code"] into DynamoDB and triggers the 5–10m Ephemeral Scheduler.' },
+          { node: 'gov_scanner', path: 'path-sched-scanner', text: 'Shared PII Scanner samples only promo_code (skipping all previously classified columns).' },
+          { node: 'gov_lf', path: 'path-scanner-lf', text: 'Scanner tags promo_code (pii=false) in Lake Formation and atomically appends promo_code to scanned_columns.' }
+        ]
+      },
+      {
+        name: 'Nested / JSON Blob Quarantine',
+        color: '#f59e0b',
+        nodeClass: 'active-node-amber',
+        latency: '~5–8 min',
+        cost: '0 ML DPU Waste',
+        scope: 'Pre-Check Pruned',
+        security: 'Quarantined (Fail-Closed)',
+        steps: [
+          { node: 'edp_glue', path: 'path-glue-iceberg', text: 'DynamoDB-backed ETL writes a raw_json_blob column containing nested JSON payloads.' },
+          { node: 'gov_lambda', path: 'path-glue-eb', text: 'Gate Lambda detects new column raw_json_blob and queues it for the Shared PII Scanner.' },
+          { node: 'gov_scanner', path: 'path-sched-scanner', text: 'Stage 2 Sampled STRING Pre-Check flags >=20% JSON payloads / >2,000 chars. EntityDetector is skipped to save DPUs.' },
+          { node: 'gov_lf', path: 'path-scanner-lf', text: 'Scanner applies fail-closed quarantine tags: classification_status=quarantined, data_classification=restricted.' },
+          { node: 'gov_commit', path: 'path-scanner-commit', text: 'Column remains locked until a Data Steward registers an exemption in the DynamoDB Override Registry.' }
+        ]
+      },
+      {
+        name: 'Day 14 Incremental Drift Scan',
+        color: '#c084fc',
+        nodeClass: 'active-node-indigo',
+        latency: '~6–10 min',
+        cost: 'Sampled LIMIT 1000',
+        scope: 'pii=false Strings Only',
+        security: 'Drift Verified',
+        steps: [
+          { node: 'edp_glue', path: 'path-glue-iceberg', text: 'Day 14 ETL commits new rows stamped with _ingested_at timestamp.' },
+          { node: 'gov_lambda', path: 'path-glue-eb', text: 'Gate Lambda sees schema matches, BUT last_drift_scan_time is >14 days old.' },
+          { node: 'gov_ddb', path: 'path-gate-ddb', text: 'Lambda queues table for a low-frequency Drift Scan via the Ephemeral Scheduler.' },
+          { node: 'gov_scanner', path: 'path-sched-scanner', text: 'Scanner queries ONLY pii=false string columns WHERE _ingested_at > last_drift_scan_time LIMIT 1000 (respecting Steward overrides).' },
+          { node: 'gov_commit', path: 'path-scanner-commit', text: 'Any newly discovered PII is immediately re-tagged; last_drift_scan_time resets to current timestamp.' }
+        ]
+      },
+      {
+        name: 'Scanner Failure (Fail-Closed Safety)',
+        color: '#f43f5e',
+        nodeClass: 'active-node-rose',
+        latency: 'Auto-Retry Next Cycle',
+        cost: 'Zero Data Leak',
+        scope: 'Rollback Safe',
+        security: 'FAIL-CLOSED (LOCKED)',
+        steps: [
+          { node: 'edp_glue', path: 'path-glue-iceberg', text: 'Glue ETL succeeds and adds a new sensitive column. Core ETL delivery is completely isolated from scanner health.' },
+          { node: 'gov_lambda', path: 'path-glue-eb', text: 'Gate Lambda detects the new column and queues it for scanning.' },
+          { node: 'gov_scanner', path: 'path-sched-scanner', text: 'SIMULATED CRASH: Shared Glue PII Scanner times out or hits a transient API error mid-flight!' },
+          { node: 'gov_commit', path: 'path-scanner-commit', text: 'FAIL-CLOSED: Atomic DDB watermark is NOT updated. New column has no pii tag and stays 100% invisible until retried.' }
+        ]
+      },
+      {
+        name: 'Gold Propagation (OpenLineage / DataZone) & Consumer Query',
+        color: '#14b8a6',
+        nodeClass: 'active-node-green',
+        latency: '~35–45 sec',
+        cost: '~$0.00 (Lambda/SQS)',
+        scope: 'Lineage-Mapped Cols',
+        security: 'Highest-Sensitivity-Wins',
+        steps: [
+          { node: 'edp_iceberg', path: 'path-silver-goldetl', text: 'T7: Classified Silver Iceberg table feeds downstream Gold curation Spark job.' },
+          { node: 'gold_etl', path: 'path-goldetl-dz', text: 'Gold Glue Spark ETL transforms using standard DataFrame/SQL and emits OpenLineage COMPLETE event to DataZone.' },
+          { node: 'gold_dz', path: 'path-dz-prop', text: 'Amazon DataZone stores the OpenLineage columnLineage facet mapping Silver columns to Gold columns.' },
+          { node: 'gold_prop', path: 'path-prop-goldtbl', text: 'EventBridge -> SQS (30s delay) -> Tag Propagator Lambda fetches columnLineage and applies highest-sensitivity-wins LF-Tags via Boto3.' },
+          { node: 'gold_tbl', path: 'path-goldtbl-consumer', text: 'Gold Iceberg Table now holds data_tier=gold plus inherited PII/sensitivity tags (and access_level in Option 2).' },
+          { node: 'gold_consumer', path: 'path-goldtbl-consumer', text: 'Athena / EMR / Redshift / QuickSight evaluate LF-TBAC SELECT grants: allowed columns project; unscanned/quarantined stay hidden.' }
+        ]
+      }
+    ];
+
+    // -----------------------------------------------------------------------
+    // TAB & GLOBAL OPTION SWITCHING
+    // -----------------------------------------------------------------------
+    function switchTab(tabId) {
+      currentTab = tabId;
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById(tabId);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.className = 'tab-btn whitespace-nowrap px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors';
+      });
+      const activeBtn = document.getElementById('nav-' + tabId);
+      if (activeBtn) {
+        activeBtn.className = 'tab-btn whitespace-nowrap px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-cyan-400 text-cyan-300 transition-colors';
+      }
+    }
+
+    function setGlobalOption(opt) {
+      currentOption = opt;
+      const btn1 = document.getElementById('global-opt1-btn');
+      const btn2 = document.getElementById('global-opt2-btn');
+
+      if (opt === 1) {
+        btn1.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm';
+        btn2.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-slate-200 border border-transparent';
+        document.getElementById('svg-lf-opt-line1').textContent = 'Opt 1: 6-Tag Taxonomy (No access_level)';
+        document.getElementById('svg-gold-opt-line').textContent = 'Opt 1: 6-Tag Inherited';
+        document.getElementById('telemetry-opt-pill').textContent = 'Mode: Option 1 (6-Tag)';
+      } else {
+        btn1.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-slate-200 border border-transparent';
+        btn2.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-indigo-500/25 text-indigo-300 border border-indigo-500/50 shadow-sm';
+        document.getElementById('svg-lf-opt-line1').textContent = 'Opt 2: 7 Tags (+ Table/Col access_level)';
+        document.getElementById('svg-gold-opt-line').textContent = 'Opt 2: 7 Tags + access_level';
+        document.getElementById('telemetry-opt-pill').textContent = 'Mode: Option 2 (+ access_level)';
+      }
+
+      renderTab1ComprehensiveDocs();
+      renderSimulator();
+      renderLifecycleCards();
+    }
+
+    // -----------------------------------------------------------------------
+    // TAB 1: PIPELINE ANIMATION ENGINE
+    // -----------------------------------------------------------------------
+    function inspectNode(nodeId) {
+      const info = NODE_INFO[nodeId];
+      if (!info) return;
+      document.getElementById('inspector-title').textContent = info.title;
+      document.getElementById('inspector-desc').textContent = info.desc;
+      document.getElementById('inspector-quota').textContent = info.quota;
+      document.getElementById('inspector-cost').textContent = info.cost;
+    }
+
+    function selectScenario(idx) {
+      currentScenarioIdx = idx;
+      currentStepIdx = 0;
+      stepStartTime = null;
+
+      document.querySelectorAll('.scenario-btn').forEach((btn, i) => {
+        if (i === idx) {
+          btn.className = 'scenario-btn text-left p-2.5 rounded-xl border text-xs font-semibold transition-all bg-cyan-500/15 border-cyan-500/50 text-cyan-200 shadow-sm';
+        } else {
+          btn.className = 'scenario-btn text-left p-2.5 rounded-xl border text-xs font-semibold transition-all bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700';
+        }
+      });
+
+      applyStepVisuals();
+      if (!isPlaying) {
+        togglePlay();
+      }
+    }
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      document.getElementById('icon-play').classList.toggle('hidden', isPlaying);
+      document.getElementById('icon-pause').classList.toggle('hidden', !isPlaying);
+      document.getElementById('play-pause-text').textContent = isPlaying ? 'Pause' : 'Play';
+      if (isPlaying) {
+        stepStartTime = performance.now();
+        animFrameId = requestAnimationFrame(animateLoop);
+      } else if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+      }
+    }
+
+    function stepScenario() {
+      if (isPlaying) togglePlay();
+      const scen = SCENARIOS[currentScenarioIdx];
+      currentStepIdx = (currentStepIdx + 1) % scen.steps.length;
+      applyStepVisuals();
+      const step = scen.steps[currentStepIdx];
+      const pathEl = document.getElementById(step.path);
+      if (pathEl) {
+        const pt = pathEl.getPointAtLength(pathEl.getTotalLength());
+        positionPacket(pt.x, pt.y, scen.color);
+      }
+    }
+
+    function resetScenario() {
+      currentStepIdx = 0;
+      stepStartTime = performance.now();
+      applyStepVisuals();
+    }
+
+    function clearHighlights() {
+      document.querySelectorAll('.svg-node').forEach(n => {
+        n.classList.remove('active-node', 'active-node-green', 'active-node-amber', 'active-node-rose', 'active-node-indigo');
+      });
+      document.querySelectorAll('.flow-path').forEach(p => {
+        p.classList.remove('dash-animate');
+        if (p.id === 'path-gate-exit' || p.id === 'path-goldtbl-consumer') {
+          p.setAttribute('stroke', '#10b981');
+          p.setAttribute('stroke-width', '2');
+        } else if (p.id === 'path-glue-eb') {
+          p.setAttribute('stroke', '#0891b2');
+          p.setAttribute('stroke-width', '2.2');
+        } else if (p.id === 'path-iceberg-fallback') {
+          p.setAttribute('stroke', '#f59e0b');
+          p.setAttribute('stroke-width', '1.6');
+        } else if (p.id === 'path-iac-silver') {
+          p.setAttribute('stroke', '#818cf8');
+          p.setAttribute('stroke-width', '1.8');
+        } else if (p.id === 'path-silver-goldetl') {
+          p.setAttribute('stroke', '#14b8a6');
+          p.setAttribute('stroke-width', '1.8');
+        } else {
+          p.setAttribute('stroke', '#475569');
+          p.setAttribute('stroke-width', '2');
+        }
+      });
+    }
+
+    function applyStepVisuals() {
+      clearHighlights();
+      const scen = SCENARIOS[currentScenarioIdx];
+      const step = scen.steps[currentStepIdx];
+
+      const nodeEl = document.getElementById('node-' + step.node);
+      if (nodeEl) nodeEl.classList.add(scen.nodeClass);
+
+      const pathEl = document.getElementById(step.path);
+      if (pathEl) {
+        pathEl.setAttribute('stroke', scen.color);
+        pathEl.setAttribute('stroke-width', '3');
+        pathEl.classList.add('dash-animate');
+      }
+
+      document.getElementById('telemetry-badge').textContent =
+        `Scenario ${currentScenarioIdx + 1} • Step ${currentStepIdx + 1}/${scen.steps.length}`;
+      document.getElementById('telemetry-title').textContent = scen.name;
+      document.getElementById('telemetry-narrative').textContent = step.text;
+      document.getElementById('telemetry-progress').style.width =
+        `${Math.round(((currentStepIdx + 1) / scen.steps.length) * 100)}%`;
+
+      document.getElementById('metric-latency').textContent = scen.latency;
+      document.getElementById('metric-cost').textContent = scen.cost;
+      document.getElementById('metric-scope').textContent = scen.scope;
+      document.getElementById('metric-security').textContent = scen.security;
+
+      inspectNode(step.node);
+    }
+
+    function positionPacket(x, y, color) {
+      const grp = document.getElementById('packet-group');
+      const halo = document.getElementById('packet-halo');
+      const core = document.getElementById('packet-core');
+      grp.style.display = 'block';
+      halo.setAttribute('cx', x);
+      halo.setAttribute('cy', y);
+      halo.setAttribute('fill', color);
+      core.setAttribute('cx', x);
+      core.setAttribute('cy', y);
+      core.setAttribute('stroke', color);
+    }
+
+    function animateLoop(timestamp) {
+      if (!isPlaying) return;
+      if (!stepStartTime) stepStartTime = timestamp;
+      const elapsed = timestamp - stepStartTime;
+      const progress = Math.min(elapsed / STEP_DURATION_MS, 1);
+
+      const scen = SCENARIOS[currentScenarioIdx];
+      const step = scen.steps[currentStepIdx];
+      const pathEl = document.getElementById(step.path);
+
+      if (pathEl) {
+        const len = pathEl.getTotalLength();
+        const pt = pathEl.getPointAtLength(progress * len);
+        positionPacket(pt.x, pt.y, scen.color);
+      }
+
+      if (progress >= 1) {
+        currentStepIdx = (currentStepIdx + 1) % scen.steps.length;
+        stepStartTime = timestamp;
+        applyStepVisuals();
+      }
+
+      animFrameId = requestAnimationFrame(animateLoop);
+    }
+
+    // -----------------------------------------------------------------------
+    // TAB 1 COMPREHENSIVE BOTTOM DOCUMENTATION DATA (SECTIONS A, B, C, D)
+    // -----------------------------------------------------------------------
+    const TIMELINE_DATA = [
+      {
+        stage: 'T0',
+        trigger: 'IaC Database Provisioning (Terraform / CDK Apply)',
+        scope: 'Database (silver_db, gold_db)',
+        opt1: 'Attaches data_tier=silver|gold and source_domain=finance|crm|hr|... at DB scope. Never attaches pii.',
+        opt2: 'Attaches data_tier & source_domain at DB scope. GUARDRAIL: NEVER attach access_level or pii at DB scope.',
+        access: 'Empty databases ready; Default-Deny active.'
+      },
+      {
+        stage: 'T1',
+        trigger: 'Bronze Raw S3 Drop (S3 ObjectCreated -> SNS -> 15m Scheduler)',
+        scope: 'Bronze S3 Bucket',
+        opt1: 'Logical data_tier=bronze. Strictly quarantined via S3 bucket policies & IAM; bypassed by LF-TBAC.',
+        opt2: 'Identical: Logical data_tier=bronze. Isolated via S3/IAM; zero LF consumer grants.',
+        access: 'Consumers blocked; ETL service role only.'
+      },
+      {
+        stage: 'T2',
+        trigger: 'Silver Table Creation / Pre-Scan (Glue ETL CreateTable)',
+        scope: 'Table & Columns (Untagged)',
+        opt1: 'Inherits DB tags only. No classification_status and no column-level pii tag yet.',
+        opt2: 'Inherits DB tags only. No classification_status, no access_level, and no column pii tag yet.',
+        access: '100% Hidden (Default-Deny) across all roles.'
+      },
+      {
+        stage: 'T3',
+        trigger: 'Day 1 Initial Post-ETL Scan (Glue SUCCEEDED -> Gate -> Shared Scanner)',
+        scope: 'Table + Every Column',
+        opt1: 'Table: classification_status=classified, data_classification=internal. Clean cols: pii=false. PII cols: pii=true, pii_type=<type>, elevated data_classification.',
+        opt2: 'Table: + access_level=tier_2_internal. Clean cols: pii=false, access_level=tier_2_internal. PII cols: pii=true, pii_type=<type>, access_level=tier_3_pii_contact|tier_4_restricted.',
+        access: 'Authorized columns released per LF-TBAC role grants.'
+      },
+      {
+        stage: 'T4',
+        trigger: 'Routine Micro-Batch Fast Path (<14d, Schema Unchanged)',
+        scope: 'Metadata Check Only (<1s, ~$0.00)',
+        opt1: 'Gate Lambda confirms schema matches DDB scanned_columns & drift timer valid -> exits immediately.',
+        opt2: 'Identical Fast Path EXIT (<1s, ~$0.00); existing 7 tags remain intact without Spark boot.',
+        access: 'Continuous zero-downtime BI/SQL access.'
+      },
+      {
+        stage: 'T5',
+        trigger: 'Schema Evolution (+1 Column: promo_code)',
+        scope: 'New Column Only (Targeted 1-Col Scan)',
+        opt1: 'Inherits table tags (classified, internal) but lacks column-only pii -> hidden until 1-col scan attaches pii=false|true.',
+        opt2: 'Inherits table tags (including access_level=tier_2_internal) but lacks column pii -> hidden because grants require pii IN ["false","true"].',
+        access: 'Existing cols stay live; promo_code locked until scanned.'
+      },
+      {
+        stage: 'T6a',
+        trigger: 'Nested/JSON Quarantine & Day 14 Drift Scan',
+        scope: 'Complex/JSON Cols & pii=false Strings',
+        opt1: 'Blobs get classification_status=quarantined, data_classification=restricted (no pii). Day 14 drift scans LIMIT 1000 new rows.',
+        opt2: 'Blobs get quarantined + access_level=tier_4_restricted (no pii). Day 14 drift scans recompute access_level if PII appears.',
+        access: 'Quarantined blobs hidden from consumers; Steward-only.'
+      },
+      {
+        stage: 'T6b',
+        trigger: 'Data Steward Override in DynamoDB Registry',
+        scope: 'Specific Table or Column Override',
+        opt1: 'Steward records classification_status=steward_approved & pii=false|true in DDB; automated scans respect override.',
+        opt2: 'Steward records steward_approved, pii, AND approved access_level tier in DDB; drift scans never revert it.',
+        access: 'False-positive column released safely to authorized roles.'
+      },
+      {
+        stage: 'T7',
+        trigger: 'Gold Curation & OpenLineage Tag Propagation',
+        scope: 'Gold DB, Table & Derived Columns',
+        opt1: 'Gold DB has data_tier=gold. Propagator Lambda reads DataZone columnLineage & applies highest-sensitivity pii/pii_type/data_classification.',
+        opt2: 'Gold DB has data_tier=gold. Propagator Lambda resolves highest-sensitivity pii/pii_type AND winning access_level tier.',
+        access: 'Gold BI dashboards enforce identical zero-trust policies.'
+      }
+    ];
+
+    const GRANT_LEVELS = [
+      {
+        id: 'lvl1',
+        short: 'L1: Public BI',
+        role: 'role-public-bi',
+        title: 'Level 1: Public / Open Analytics (role-public-bi)',
+        desc: 'Broadest non-sensitive operational datasets cleared for general cross-domain BI with zero PII exposure.',
+        opt1Db: `GRANT DESCRIBE ON DATABASE LF-TAG EXPRESSION:\n  data_tier IN ['silver', 'gold']`,
+        opt2Db: `GRANT DESCRIBE ON DATABASE LF-TAG EXPRESSION:\n  data_tier IN ['silver', 'gold']`,
+        opt1Sel: `GRANT SELECT ON TABLE/COLUMN LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND data_classification   = 'public'\n  AND pii                   = 'false'`,
+        opt2Sel: `GRANT SELECT ON TABLE/COLUMN LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND access_level          = 'tier_1_public'\n  AND pii                   = 'false'`,
+        cliOpt1: `aws lakeformation grant-permissions --cli-input-json '{\n  "Principal": { "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/role-public-bi" },\n  "Resource": {\n    "LFTagPolicy": {\n      "ResourceType": "TABLE",\n      "Expression": [\n        { "TagKey": "data_tier", "TagValues": ["silver", "gold"] },\n        { "TagKey": "classification_status", "TagValues": ["classified", "steward_approved"] },\n        { "TagKey": "data_classification", "TagValues": ["public"] },\n        { "TagKey": "pii", "TagValues": ["false"] }\n      ]\n    }\n  },\n  "Permissions": ["SELECT"]\n}'`,
+        cliOpt2: `aws lakeformation grant-permissions --cli-input-json '{\n  "Principal": { "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/role-public-bi" },\n  "Resource": {\n    "LFTagPolicy": {\n      "ResourceType": "TABLE",\n      "Expression": [\n        { "TagKey": "data_tier", "TagValues": ["silver", "gold"] },\n        { "TagKey": "classification_status", "TagValues": ["classified", "steward_approved"] },\n        { "TagKey": "access_level", "TagValues": ["tier_1_public"] },\n        { "TagKey": "pii", "TagValues": ["false"] }\n      ]\n    }\n  },\n  "Permissions": ["SELECT"]\n}'`,
+        output: {
+          order_id: { status: 'DENIED', note: 'Table is internal (tier_2_internal), above public clearance.' },
+          customer_email: { status: 'DENIED', note: 'Contact PII blocked.' },
+          gov_id_number: { status: 'DENIED', note: 'Restricted gov_id PII blocked.' },
+          raw_json_blob: { status: 'QUARANTINED', note: 'classification_status=quarantined.' },
+          promo_code: { status: 'DENIED', note: 'Unscanned: missing column-only pii tag.' }
+        }
+      },
+      {
+        id: 'lvl2',
+        short: 'L2: Biz Analyst',
+        role: 'role-biz-analyst',
+        title: 'Level 2: Standard Internal Business Analyst (role-biz-analyst)',
+        desc: 'Standard internal BI analysts querying non-PII public & internal operational metrics across Silver and Gold.',
+        opt1Db: `GRANT DESCRIBE ON DATABASE LF-TAG EXPRESSION:\n  data_tier IN ['silver', 'gold']`,
+        opt2Db: `GRANT DESCRIBE ON DATABASE LF-TAG EXPRESSION:\n  data_tier IN ['silver', 'gold']`,
+        opt1Sel: `GRANT SELECT ON TABLE/COLUMN LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND data_classification   IN ['public', 'internal']\n  AND pii                   = 'false'`,
+        opt2Sel: `GRANT SELECT ON TABLE/COLUMN LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND access_level          IN ['tier_1_public', 'tier_2_internal']\n  AND pii                   = 'false'`,
+        cliOpt1: `aws lakeformation grant-permissions --cli-input-json '{\n  "Principal": { "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/role-biz-analyst" },\n  "Resource": {\n    "LFTagPolicy": {\n      "ResourceType": "TABLE",\n      "Expression": [\n        { "TagKey": "data_tier", "TagValues": ["silver", "gold"] },\n        { "TagKey": "classification_status", "TagValues": ["classified", "steward_approved"] },\n        { "TagKey": "data_classification", "TagValues": ["public", "internal"] },\n        { "TagKey": "pii", "TagValues": ["false"] }\n      ]\n    }\n  },\n  "Permissions": ["SELECT"]\n}'`,
+        cliOpt2: `aws lakeformation grant-permissions --cli-input-json '{\n  "Principal": { "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/role-biz-analyst" },\n  "Resource": {\n    "LFTagPolicy": {\n      "ResourceType": "TABLE",\n      "Expression": [\n        { "TagKey": "data_tier", "TagValues": ["silver", "gold"] },\n        { "TagKey": "classification_status", "TagValues": ["classified", "steward_approved"] },\n        { "TagKey": "access_level", "TagValues": ["tier_1_public", "tier_2_internal"] },\n        { "TagKey": "pii", "TagValues": ["false"] }\n      ]\n    }\n  },\n  "Permissions": ["SELECT"]\n}'`,
+        output: {
+          order_id: { status: 'ALLOWED', note: 'Classified internal non-PII column.' },
+          customer_email: { status: 'DENIED', note: 'Blocked: grant restricts to pii=false.' },
+          gov_id_number: { status: 'DENIED', note: 'Blocked: restricted gov_id PII.' },
+          raw_json_blob: { status: 'QUARANTINED', note: 'Blocked: classification_status=quarantined.' },
+          promo_code: { status: 'DENIED', note: 'Blocked: unscanned column lacks pii tag.' }
+        }
+      },
+      {
+        id: 'lvl3',
+        short: 'L3: Marketing CRM',
+        role: 'role-marketing-crm',
+        title: 'Level 3: Marketing & CRM Selective PII (role-marketing-crm)',
+        desc: 'Permitted non-PII operational fields plus selective contact & name PII (e.g., customer_email) while blocking gov_id and financial fields.',
+        opt1Db: `GRANT DESCRIBE ON DATABASE LF-TAG EXPRESSION:\n  data_tier IN ['silver', 'gold']\n  AND source_domain IN ['crm', 'marketing', 'finance']`,
+        opt2Db: `GRANT DESCRIBE ON DATABASE LF-TAG EXPRESSION:\n  data_tier IN ['silver', 'gold']\n  AND source_domain IN ['crm', 'marketing', 'finance']`,
+        opt1Sel: `GRANT SELECT ON TABLE/COLUMN LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND data_classification   IN ['public', 'internal', 'confidential']\n  AND (\n    pii = 'false'\n    OR (pii = 'true' AND pii_type IN ['name', 'contact'])\n  )`,
+        opt2Sel: `GRANT SELECT ON TABLE/COLUMN LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND access_level          IN ['tier_1_public', 'tier_2_internal', 'tier_3_pii_contact']\n  AND pii                   IN ['false', 'true']  -- Blocks unscanned cols`,
+        cliOpt1: `aws lakeformation grant-permissions --cli-input-json '{\n  "Principal": { "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/role-marketing-crm" },\n  "Resource": {\n    "LFTagPolicy": {\n      "ResourceType": "TABLE",\n      "Expression": [\n        { "TagKey": "data_tier", "TagValues": ["silver", "gold"] },\n        { "TagKey": "classification_status", "TagValues": ["classified", "steward_approved"] },\n        { "TagKey": "pii", "TagValues": ["true"] },\n        { "TagKey": "pii_type", "TagValues": ["name", "contact"] }\n      ]\n    }\n  },\n  "Permissions": ["SELECT"]\n}'`,
+        cliOpt2: `aws lakeformation grant-permissions --cli-input-json '{\n  "Principal": { "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/role-marketing-crm" },\n  "Resource": {\n    "LFTagPolicy": {\n      "ResourceType": "TABLE",\n      "Expression": [\n        { "TagKey": "data_tier", "TagValues": ["silver", "gold"] },\n        { "TagKey": "classification_status", "TagValues": ["classified", "steward_approved"] },\n        { "TagKey": "access_level", "TagValues": ["tier_1_public", "tier_2_internal", "tier_3_pii_contact"] },\n        { "TagKey": "pii", "TagValues": ["false", "true"] }\n      ]\n    }\n  },\n  "Permissions": ["SELECT"]\n}'`,
+        output: {
+          order_id: { status: 'ALLOWED', note: 'Non-PII classified internal column.' },
+          customer_email: { status: 'ALLOWED', note: 'Authorized selective contact PII.' },
+          gov_id_number: { status: 'DENIED', note: 'Blocked: gov_id / tier_4_restricted excluded.' },
+          raw_json_blob: { status: 'QUARANTINED', note: 'Blocked: classification_status=quarantined.' },
+          promo_code: { status: 'DENIED', note: 'Blocked: unscanned column lacks pii tag.' }
+        }
+      },
+      {
+        id: 'lvl4',
+        short: 'L4: Finance Ops',
+        role: 'role-finance-ops',
+        title: 'Level 4: Finance / Sensitive Operations (role-finance-ops)',
+        desc: 'Domain-scoped to source_domain=finance; authorized for confidential financial PII while isolated from HR/CRM domains and gov_id.',
+        opt1Db: `GRANT DESCRIBE ON DATABASE LF-TAG EXPRESSION:\n  data_tier IN ['silver', 'gold']\n  AND source_domain = 'finance'`,
+        opt2Db: `GRANT DESCRIBE ON DATABASE LF-TAG EXPRESSION:\n  data_tier IN ['silver', 'gold']\n  AND source_domain = 'finance'`,
+        opt1Sel: `GRANT SELECT ON TABLE/COLUMN LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND source_domain         = 'finance'\n  AND classification_status IN ['classified', 'steward_approved']\n  AND data_classification   IN ['public', 'internal', 'confidential']\n  AND (\n    pii = 'false'\n    OR (pii = 'true' AND pii_type IN ['name', 'financial'])\n  )`,
+        opt2Sel: `GRANT SELECT ON TABLE/COLUMN LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND source_domain         = 'finance'\n  AND classification_status IN ['classified', 'steward_approved']\n  AND access_level          IN ['tier_1_public', 'tier_2_internal', 'tier_3_pii_financial']\n  AND pii                   IN ['false', 'true']`,
+        cliOpt1: `aws lakeformation grant-permissions --cli-input-json '{\n  "Principal": { "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/role-finance-ops" },\n  "Resource": {\n    "LFTagPolicy": {\n      "ResourceType": "TABLE",\n      "Expression": [\n        { "TagKey": "data_tier", "TagValues": ["silver", "gold"] },\n        { "TagKey": "source_domain", "TagValues": ["finance"] },\n        { "TagKey": "classification_status", "TagValues": ["classified", "steward_approved"] },\n        { "TagKey": "pii", "TagValues": ["true"] },\n        { "TagKey": "pii_type", "TagValues": ["name", "financial"] }\n      ]\n    }\n  },\n  "Permissions": ["SELECT"]\n}'`,
+        cliOpt2: `aws lakeformation grant-permissions --cli-input-json '{\n  "Principal": { "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/role-finance-ops" },\n  "Resource": {\n    "LFTagPolicy": {\n      "ResourceType": "TABLE",\n      "Expression": [\n        { "TagKey": "data_tier", "TagValues": ["silver", "gold"] },\n        { "TagKey": "source_domain", "TagValues": ["finance"] },\n        { "TagKey": "classification_status", "TagValues": ["classified", "steward_approved"] },\n        { "TagKey": "access_level", "TagValues": ["tier_1_public", "tier_2_internal", "tier_3_pii_financial"] },\n        { "TagKey": "pii", "TagValues": ["false", "true"] }\n      ]\n    }\n  },\n  "Permissions": ["SELECT"]\n}'`,
+        output: {
+          order_id: { status: 'ALLOWED', note: 'Finance domain non-PII column.' },
+          customer_email: { status: 'DENIED', note: 'Blocked: contact PII not in finance financial grant.' },
+          gov_id_number: { status: 'DENIED', note: 'Blocked: restricted gov_id requires Level 5.' },
+          raw_json_blob: { status: 'QUARANTINED', note: 'Blocked: classification_status=quarantined.' },
+          promo_code: { status: 'DENIED', note: 'Blocked: unscanned column lacks pii tag.' }
+        }
+      },
+      {
+        id: 'lvl5',
+        short: 'L5: Compliance Full',
+        role: 'role-compliance-full',
+        title: 'Level 5: Compliance / Legal / HR Full Access (role-compliance-full)',
+        desc: 'Highest consumer clearance across all classified sensitivity tiers—yet STILL enforces pii IN ["false","true"] so newly evolved unscanned columns remain hidden.',
+        opt1Db: `GRANT DESCRIBE ON DATABASE LF-TAG EXPRESSION:\n  data_tier IN ['silver', 'gold']`,
+        opt2Db: `GRANT DESCRIBE ON DATABASE LF-TAG EXPRESSION:\n  data_tier IN ['silver', 'gold']`,
+        opt1Sel: `GRANT SELECT ON TABLE/COLUMN LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND data_classification   IN ['public', 'internal', 'confidential', 'restricted']\n  AND pii                   IN ['false', 'true']  -- MANDATORY ZERO-TRUST LOCK`,
+        opt2Sel: `GRANT SELECT ON TABLE/COLUMN LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND access_level          IN ['tier_1_public', 'tier_2_internal', 'tier_3_pii_contact', 'tier_4_restricted']\n  AND pii                   IN ['false', 'true']  -- MANDATORY ZERO-TRUST LOCK`,
+        cliOpt1: `aws lakeformation grant-permissions --cli-input-json '{\n  "Principal": { "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/role-compliance-full" },\n  "Resource": {\n    "LFTagPolicy": {\n      "ResourceType": "TABLE",\n      "Expression": [\n        { "TagKey": "data_tier", "TagValues": ["silver", "gold"] },\n        { "TagKey": "classification_status", "TagValues": ["classified", "steward_approved"] },\n        { "TagKey": "data_classification", "TagValues": ["public", "internal", "confidential", "restricted"] },\n        { "TagKey": "pii", "TagValues": ["false", "true"] }\n      ]\n    }\n  },\n  "Permissions": ["SELECT"]\n}'`,
+        cliOpt2: `aws lakeformation grant-permissions --cli-input-json '{\n  "Principal": { "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/role-compliance-full" },\n  "Resource": {\n    "LFTagPolicy": {\n      "ResourceType": "TABLE",\n      "Expression": [\n        { "TagKey": "data_tier", "TagValues": ["silver", "gold"] },\n        { "TagKey": "classification_status", "TagValues": ["classified", "steward_approved"] },\n        { "TagKey": "access_level", "TagValues": ["tier_1_public", "tier_2_internal", "tier_3_pii_contact", "tier_4_restricted"] },\n        { "TagKey": "pii", "TagValues": ["false", "true"] }\n      ]\n    }\n  },\n  "Permissions": ["SELECT"]\n}'`,
+        output: {
+          order_id: { status: 'ALLOWED', note: 'Allowed: classified non-PII.' },
+          customer_email: { status: 'ALLOWED', note: 'Allowed: classified contact PII.' },
+          gov_id_number: { status: 'ALLOWED', note: 'Allowed: full compliance clearance.' },
+          raw_json_blob: { status: 'QUARANTINED', note: 'Blocked: quarantined until Steward approves.' },
+          promo_code: { status: 'DENIED', note: 'LOCKED EVEN FOR FULL ACCESS: lacks column-only pii tag!' }
+        }
+      },
+      {
+        id: 'lvl6',
+        short: 'L6: Data Steward',
+        role: 'role-data-steward',
+        title: 'Level 6: Data Steward & Governance Automation (role-data-steward / Scanner)',
+        desc: 'Dedicated governance role authorized to inspect quarantined columns (e.g., nested JSON blobs) and apply LF-Tag overrides via DynamoDB.',
+        opt1Db: `GRANT DESCRIBE ON DATABASE LF-TAG EXPRESSION:\n  data_tier IN ['silver', 'gold']`,
+        opt2Db: `GRANT DESCRIBE ON DATABASE LF-TAG EXPRESSION:\n  data_tier IN ['silver', 'gold']`,
+        opt1Sel: `GRANT SELECT, DESCRIBE ON TABLE/COLUMN LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status = 'quarantined'`,
+        opt2Sel: `GRANT SELECT, DESCRIBE ON TABLE/COLUMN LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status = 'quarantined'`,
+        cliOpt1: `aws lakeformation grant-permissions --cli-input-json '{\n  "Principal": { "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/role-data-steward" },\n  "Resource": {\n    "LFTagPolicy": {\n      "ResourceType": "TABLE",\n      "Expression": [\n        { "TagKey": "data_tier", "TagValues": ["silver", "gold"] },\n        { "TagKey": "classification_status", "TagValues": ["quarantined"] }\n      ]\n    }\n  },\n  "Permissions": ["SELECT", "DESCRIBE"]\n}'`,
+        cliOpt2: `aws lakeformation grant-permissions --cli-input-json '{\n  "Principal": { "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/role-data-steward" },\n  "Resource": {\n    "LFTagPolicy": {\n      "ResourceType": "TABLE",\n      "Expression": [\n        { "TagKey": "data_tier", "TagValues": ["silver", "gold"] },\n        { "TagKey": "classification_status", "TagValues": ["quarantined"] }\n      ]\n    }\n  },\n  "Permissions": ["SELECT", "DESCRIBE"]\n}'`,
+        output: {
+          order_id: { status: 'DENIED', note: 'Steward remediation grant scopes to quarantined only.' },
+          customer_email: { status: 'DENIED', note: 'Not quarantined.' },
+          gov_id_number: { status: 'DENIED', note: 'Not quarantined.' },
+          raw_json_blob: { status: 'ALLOWED', note: 'Allowed: Steward inspects & records DDB override.' },
+          promo_code: { status: 'DENIED', note: 'Unscanned (not quarantined); handled by PII Scanner.' }
+        }
+      }
+    ];
+
+    function selectGrantLevel(idx) {
+      selectedGrantLevel = idx;
+      renderTab1ComprehensiveDocs();
+    }
+
+    function setGrantCodeMode(mode) {
+      grantCodeMode = mode;
+      renderTab1ComprehensiveDocs();
+    }
+
+    function copyTextToClipboard(elementId, btnEl) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      const ta = document.createElement('textarea');
+      ta.value = el.textContent;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        if (btnEl) {
+          const orig = btnEl.textContent;
+          btnEl.textContent = 'Copied!';
+          btnEl.classList.add('text-emerald-300', 'border-emerald-500/50');
+          setTimeout(() => {
+            btnEl.textContent = orig;
+            btnEl.classList.remove('text-emerald-300', 'border-emerald-500/50');
+          }, 1600);
+        }
+      } catch (e) {
+        console.error('Copy failed', e);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function renderTab1ComprehensiveDocs() {
+      const container = document.getElementById('tab1-comprehensive-docs');
+      if (!container) return;
+
+      const isOpt2 = currentOption === 2;
+      const gl = GRANT_LEVELS[selectedGrantLevel];
+
+      const timelineRows = TIMELINE_DATA.map(t => `
+        <tr class="hover:bg-slate-800/30 align-top">
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-mono text-[10px] font-bold">${t.stage}</span>
+            <div class="text-xs font-semibold text-white mt-1">${t.trigger}</div>
+          </td>
+          <td class="py-3 px-4 font-mono text-[11px] text-indigo-300 whitespace-nowrap">${t.scope}</td>
+          <td class="py-3 px-4 text-xs text-slate-300 ${!isOpt2 ? 'bg-cyan-500/5' : ''}">${t.opt1}</td>
+          <td class="py-3 px-4 text-xs text-slate-300 ${isOpt2 ? 'bg-indigo-500/10' : ''}">${t.opt2}</td>
+          <td class="py-3 px-4 text-xs text-emerald-300 font-medium">${t.access}</td>
+        </tr>
+      `).join('');
+
+      const levelPills = GRANT_LEVELS.map((lvl, idx) => {
+        const active = idx === selectedGrantLevel;
+        return `
+          <button type="button" onclick="selectGrantLevel(${idx})"
+            class="px-3 py-2 rounded-xl text-xs font-semibold border transition-all text-left ${
+              active
+                ? 'bg-cyan-500/20 border-cyan-500/60 text-cyan-200 shadow-sm'
+                : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+            }">
+            <div>${lvl.short}</div>
+            <div class="text-[10px] font-mono text-slate-400 truncate">${lvl.role}</div>
+          </button>
+        `;
+      }).join('');
+
+      const colOrder = ['order_id', 'customer_email', 'gov_id_number', 'raw_json_blob', 'promo_code'];
+      const outputRows = colOrder.map(col => {
+        const item = gl.output[col];
+        let badge = '';
+        if (item.status === 'ALLOWED') {
+          badge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">ALLOWED</span>';
+        } else if (item.status === 'QUARANTINED') {
+          badge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">QUARANTINED</span>';
+        } else {
+          badge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">DENIED</span>';
+        }
+        return `
+          <tr class="hover:bg-slate-800/30">
+            <td class="py-2.5 px-4 font-mono text-xs font-bold text-white">${col}</td>
+            <td class="py-2.5 px-4">${badge}</td>
+            <td class="py-2.5 px-4 text-xs text-slate-300">${item.note}</td>
+          </tr>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <!-- SECTION A: CORE CONCEPT, PROS & CONS (SIDE-BY-SIDE) -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+          <div>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Section A &bull; Architecture Comparison</span>
+            <h2 class="text-base sm:text-lg font-bold text-white mt-2">Core Concept, Pros &amp; Cons: Option 1 vs. Option 2</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Both models are shown side-by-side below; the currently active global option is subtly highlighted.</p>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Option 1 -->
+            <div class="bg-slate-950/85 border ${!isOpt2 ? 'border-cyan-500/60 ring-1 ring-cyan-500/25' : 'border-slate-800'} rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-cyan-300">Option 1: Attribute-Driven 6-Tag Model</h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">No access_level</span>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed">
+                <strong>Concept:</strong> Cleanly separates <em>what the data is</em> (<code class="font-mono text-cyan-300">data_tier</code>, <code class="font-mono text-cyan-300">source_domain</code>, <code class="font-mono text-cyan-300">classification_status</code>, <code class="font-mono text-cyan-300">data_classification</code>, <code class="font-mono text-cyan-300">pii</code>, <code class="font-mono text-cyan-300">pii_type</code>) from <em>who accesses it</em> (Lake Formation role expressions).
+              </p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="bg-slate-900/90 border border-emerald-500/25 rounded-xl p-3 space-y-1.5">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Pros</div>
+                  <ul class="text-[11px] text-slate-300 space-y-1 list-disc list-inside">
+                    <li>Zero tag redundancy; single source of truth.</li>
+                    <li>Role updates never require re-tagging Glue objects.</li>
+                    <li>Minimal 6-tag footprint; pure LF-TBAC/ABAC.</li>
+                    <li>Simpler OpenLineage Gold propagation.</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-900/90 border border-rose-500/25 rounded-xl p-3 space-y-1.5">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-rose-400">Cons</div>
+                  <ul class="text-[11px] text-slate-300 space-y-1 list-disc list-inside">
+                    <li>Deprecates legacy <code class="font-mono">access_level</code> tags.</li>
+                    <li>Grant expressions combine multiple keys.</li>
+                    <li>Auditors need a brief tier-to-attribute guide.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <!-- Option 2 -->
+            <div class="bg-slate-950/85 border ${isOpt2 ? 'border-indigo-500/60 ring-1 ring-indigo-500/25' : 'border-slate-800'} rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-indigo-300">Option 2: Explicit <code class="font-mono">access_level</code> 7-Tag Model</h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">+ access_level</span>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed">
+                <strong>Concept:</strong> Adds <code class="font-mono text-indigo-300">access_level</code> (<code class="font-mono">tier_1_public</code>, <code class="font-mono">tier_2_internal</code>, <code class="font-mono">tier_3_pii_contact</code>, <code class="font-mono">tier_4_restricted</code>) to preserve organizational standard continuity alongside the 6 core tags.
+              </p>
+              <div class="bg-amber-950/50 border border-amber-500/50 rounded-xl p-3 text-[11px] text-amber-200">
+                <strong class="text-amber-300">CRITICAL GUARDRAIL:</strong> NEVER attach <code class="font-mono">access_level</code> at the Database level! It must be Table/Column only AND always paired with the column-only <code class="font-mono">pii</code> lock to prevent inheritance leaks on unscanned columns.
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="bg-slate-900/90 border border-emerald-500/25 rounded-xl p-3 space-y-1.5">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Pros</div>
+                  <ul class="text-[11px] text-slate-300 space-y-1 list-disc list-inside">
+                    <li>Continuity with existing enterprise standards.</li>
+                    <li>Intuitive tier labels for stewards &amp; audits.</li>
+                    <li>Direct 1-to-1 IAM role to tier mapping.</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-900/90 border border-rose-500/25 rounded-xl p-3 space-y-1.5">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-rose-400">Cons</div>
+                  <ul class="text-[11px] text-slate-300 space-y-1 list-disc list-inside">
+                    <li>Scanner &amp; Gold propagator must sync <code class="font-mono">access_level</code>.</li>
+                    <li>Risk of DB-level leak if IaC guardrails are bypassed.</li>
+                    <li>Tier restructuring requires bulk re-tagging.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION B: WHEN EACH TAG HAPPENS (T0 - T7 LIFECYCLE TIMELINE) -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+          <div>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">Section B &bull; Lifecycle Timeline (T0 &rarr; T7)</span>
+            <h2 class="text-base sm:text-lg font-bold text-white mt-2">When Each Tag Happens Across the Lakehouse Lifecycle</h2>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-800">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-950/90 text-slate-400 uppercase tracking-wider text-[10.5px]">
+                  <th class="py-3 px-4 font-semibold">Stage &amp; Trigger</th>
+                  <th class="py-3 px-4 font-semibold">Catalog Scope</th>
+                  <th class="py-3 px-4 font-semibold text-cyan-300">Option 1 Tag Actions</th>
+                  <th class="py-3 px-4 font-semibold text-indigo-300">Option 2 Tag Actions</th>
+                  <th class="py-3 px-4 font-semibold text-emerald-300">Consumer Access Result</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/80">${timelineRows}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SECTION C: WHAT HAPPENS AT DIFFERENT CATALOG LEVELS (DB vs TABLE vs COLUMN) -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+          <div>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-purple-500/15 text-purple-300 border border-purple-500/30">Section C &bull; Inheritance &amp; Overrides</span>
+            <h2 class="text-base sm:text-lg font-bold text-white mt-2">What Happens at Different Catalog Levels (Database &rarr; Table &rarr; Column)</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Concrete example using <code class="font-mono text-cyan-300">silver_db</code> &rarr; <code class="font-mono text-cyan-300">customer_orders</code> &rarr; (<code class="font-mono">order_id</code>, <code class="font-mono">customer_email</code>, <code class="font-mono">gov_id_number</code>, <code class="font-mono">raw_json_blob</code>, <code class="font-mono">promo_code</code>).</p>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="bg-slate-950/85 border border-indigo-500/40 rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold uppercase">Database Level</span>
+                <span class="font-mono text-xs font-bold text-white">silver_db</span>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed">Downward inheritance applies to every table &amp; column inside the database.</p>
+              <div class="space-y-1.5 text-[11px] font-mono">
+                <div class="p-2 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-200"><strong>Opt 1:</strong> data_tier=silver, source_domain=finance</div>
+                <div class="p-2 rounded bg-indigo-500/10 border border-indigo-500/30 text-indigo-200"><strong>Opt 2:</strong> data_tier=silver, source_domain=finance <span class="text-amber-300">(NO access_level!)</span></div>
+              </div>
+            </div>
+
+            <div class="bg-slate-950/85 border border-cyan-500/40 rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-bold uppercase">Table Level</span>
+                <span class="font-mono text-xs font-bold text-white">customer_orders</span>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed">Dataset-wide operational gate &amp; baseline sensitivity inherited by all columns unless explicitly overridden.</p>
+              <div class="space-y-1.5 text-[11px] font-mono">
+                <div class="p-2 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-200"><strong>Opt 1:</strong> classification_status=classified, data_classification=internal</div>
+                <div class="p-2 rounded bg-indigo-500/10 border border-indigo-500/30 text-indigo-200"><strong>Opt 2:</strong> + access_level=tier_2_internal</div>
+              </div>
+            </div>
+
+            <div class="bg-slate-950/85 border border-emerald-500/40 rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase">Column Level</span>
+                <span class="font-mono text-xs font-bold text-white">Surgical Overrides</span>
+              </div>
+              <ul class="text-[11px] text-slate-300 space-y-1.5 leading-relaxed">
+                <li><code class="font-mono text-emerald-300">order_id</code>: <code class="font-mono">pii=false</code> (Opt 2: <code class="font-mono">tier_2_internal</code>)</li>
+                <li><code class="font-mono text-amber-300">customer_email</code>: <code class="font-mono">pii=true, pii_type=contact</code> (Opt 2: <code class="font-mono">tier_3_pii_contact</code>)</li>
+                <li><code class="font-mono text-rose-300">gov_id_number</code>: <code class="font-mono">pii=true, pii_type=gov_id, restricted</code> (Opt 2: <code class="font-mono">tier_4_restricted</code>)</li>
+                <li><code class="font-mono text-amber-400">raw_json_blob</code>: overrides table &rarr; <code class="font-mono">classification_status=quarantined</code></li>
+                <li><code class="font-mono text-rose-400">promo_code</code>: <strong>NO <code class="font-mono">pii</code> tag</strong> &rarr; Default-Deny hidden!</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION D: LF-TBAC PERMISSION & GRANT EXPRESSIONS ACROSS 6 ACCESS LEVELS -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Section D &bull; LF-TBAC Grant Expressions</span>
+              <h2 class="text-base sm:text-lg font-bold text-white mt-2">Permission &amp; Grant Expressions Across All 6 Access Levels (Both Options)</h2>
+            </div>
+            <!-- Readable vs AWS CLI Toggle -->
+            <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800 self-start">
+              <button type="button" onclick="setGrantCodeMode('readable')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${grantCodeMode === 'readable' ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'text-slate-400 hover:text-slate-200'}">
+                Readable LF-TBAC Expression
+              </button>
+              <button type="button" onclick="setGrantCodeMode('cli')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${grantCodeMode === 'cli' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'text-slate-400 hover:text-slate-200'}">
+                AWS CLI grant-permissions JSON
+              </button>
+            </div>
+          </div>
+
+          <!-- 6-Level Selector Pills -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${levelPills}</div>
+
+          <!-- Active Level Banner -->
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-4">
+            <h3 class="text-sm font-bold text-white">${gl.title}</h3>
+            <p class="text-xs text-slate-300 mt-1 leading-relaxed">${gl.desc}</p>
+          </div>
+
+          <!-- Side-by-Side Option 1 & Option 2 Expressions -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Option 1 -->
+            <div class="bg-slate-950/90 border ${!isOpt2 ? 'border-cyan-500/50' : 'border-slate-800'} rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-cyan-300">Option 1 (6-Tag Attribute-Driven)</span>
+                <button type="button" onclick="copyTextToClipboard('grant-code-opt1', this)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300 border border-slate-700 transition-colors">Copy</button>
+              </div>
+              ${grantCodeMode === 'readable' ? `
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Database Level (DESCRIBE)</div>
+                  <pre class="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 text-[11px] font-mono text-indigo-200 overflow-x-auto">${gl.opt1Db}</pre>
+                </div>
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Table &amp; Column Level (SELECT)</div>
+                  <pre id="grant-code-opt1" class="bg-slate-900/90 border border-slate-800 rounded-lg p-3 text-xs font-mono text-cyan-200 overflow-x-auto leading-relaxed">${gl.opt1Sel}</pre>
+                </div>
+              ` : `
+                <pre id="grant-code-opt1" class="bg-slate-900/90 border border-slate-800 rounded-lg p-3 text-[11px] font-mono text-cyan-200 overflow-x-auto leading-relaxed">${gl.cliOpt1}</pre>
+              `}
+            </div>
+
+            <!-- Option 2 -->
+            <div class="bg-slate-950/90 border ${isOpt2 ? 'border-indigo-500/50' : 'border-slate-800'} rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-indigo-300">Option 2 (+ Explicit access_level)</span>
+                <button type="button" onclick="copyTextToClipboard('grant-code-opt2', this)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300 border border-slate-700 transition-colors">Copy</button>
+              </div>
+              ${grantCodeMode === 'readable' ? `
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Database Level (DESCRIBE)</div>
+                  <pre class="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 text-[11px] font-mono text-indigo-200 overflow-x-auto">${gl.opt2Db}</pre>
+                </div>
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Table &amp; Column Level (SELECT)</div>
+                  <pre id="grant-code-opt2" class="bg-slate-900/90 border border-slate-800 rounded-lg p-3 text-xs font-mono text-indigo-200 overflow-x-auto leading-relaxed">${gl.opt2Sel}</pre>
+                </div>
+              ` : `
+                <pre id="grant-code-opt2" class="bg-slate-900/90 border border-slate-800 rounded-lg p-3 text-[11px] font-mono text-indigo-200 overflow-x-auto leading-relaxed">${gl.cliOpt2}</pre>
+              `}
+            </div>
+          </div>
+
+          <!-- Effective Query Output Mini-Table -->
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+              <span class="text-xs font-bold text-white">Effective Query Output on <code class="font-mono text-cyan-300">silver_db.customer_orders</code> for <code class="font-mono text-emerald-300">${gl.role}</code></span>
+              <span class="text-[10px] font-mono text-slate-400">SELECT * FROM silver_db.customer_orders</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-900/80 text-slate-400 uppercase tracking-wider text-[10px]">
+                    <th class="py-2 px-4 font-semibold">Column</th>
+                    <th class="py-2 px-4 font-semibold">LF-TBAC Result</th>
+                    <th class="py-2 px-4 font-semibold">Policy Evaluation Reason</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/80">${outputRows}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -----------------------------------------------------------------------
+    // TAB 2: INTERACTIVE TAG MODEL & QUERY SIMULATOR
+    // -----------------------------------------------------------------------
+    function selectPersona(persona) {
+      currentPersona = persona;
+      document.querySelectorAll('.persona-btn').forEach(btn => {
+        btn.className = 'persona-btn text-left p-3.5 rounded-xl border transition-all bg-slate-950/60 border-slate-800 hover:border-slate-700';
+      });
+      const active = document.getElementById('persona-' + persona);
+      if (active) {
+        active.className = 'persona-btn text-left p-3.5 rounded-xl border transition-all bg-cyan-500/15 border-cyan-500/50 shadow-sm';
+      }
+      renderSimulator();
+    }
+
+    function tagPill(key, val, colorClass = 'bg-slate-800 text-slate-300 border-slate-700') {
+      return `<span class="px-2 py-0.5 rounded text-[10px] font-mono border ${colorClass}">${key}=${val}</span>`;
+    }
+
+    function renderSimulator() {
+      const antiPatternBox = document.getElementById('antipattern-box');
+      const antiPatternToggle = document.getElementById('toggle-antipattern');
+      const antiPatternAlert = document.getElementById('antipattern-alert');
+
+      const isOpt2 = currentOption === 2;
+      antiPatternBox.classList.toggle('hidden', !isOpt2);
+      antiPatternBox.classList.toggle('flex', isOpt2);
+
+      const antiPatternOn = isOpt2 && antiPatternToggle.checked;
+      antiPatternAlert.classList.toggle('hidden', !antiPatternOn);
+
+      document.getElementById('sim-mode-badge').textContent =
+        isOpt2 ? 'Option 2: + Explicit access_level' : 'Option 1: 6-Tag Model';
+
+      let dbTags = [
+        tagPill('data_tier', 'silver', 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'),
+        tagPill('source_domain', 'finance', 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30')
+      ];
+      if (antiPatternOn) {
+        dbTags.push(tagPill('access_level', 'tier_2_internal (ANTI-PATTERN!)', 'bg-rose-500/25 text-rose-300 border-rose-500/60 font-bold'));
+      }
+      document.getElementById('db-tags-container').innerHTML = dbTags.join('');
+
+      let tableTags = [
+        tagPill('classification_status', 'classified', 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'),
+        tagPill('data_classification', 'internal', 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30')
+      ];
+      if (isOpt2 && !antiPatternOn) {
+        tableTags.push(tagPill('access_level', 'tier_2_internal', 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'));
+      }
+      document.getElementById('table-tags-container').innerHTML = tableTags.join('');
+
+      const columns = [
+        {
+          name: 'order_id',
+          type: 'STRING',
+          tagsOpt1: [tagPill('pii', 'false', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30')],
+          tagsOpt2: [
+            tagPill('pii', 'false', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'),
+            tagPill('access_level', 'tier_2_internal', 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30')
+          ],
+          eval: () => ({ status: 'ALLOWED', reason: 'Non-PII classified internal column.' })
+        },
+        {
+          name: 'customer_email',
+          type: 'STRING',
+          tagsOpt1: [
+            tagPill('pii', 'true', 'bg-amber-500/15 text-amber-300 border-amber-500/30'),
+            tagPill('pii_type', 'contact', 'bg-amber-500/15 text-amber-300 border-amber-500/30'),
+            tagPill('data_classification', 'confidential', 'bg-purple-500/15 text-purple-300 border-purple-500/30')
+          ],
+          tagsOpt2: [
+            tagPill('pii', 'true', 'bg-amber-500/15 text-amber-300 border-amber-500/30'),
+            tagPill('pii_type', 'contact', 'bg-amber-500/15 text-amber-300 border-amber-500/30'),
+            tagPill('access_level', 'tier_3_pii_contact', 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40')
+          ],
+          eval: () => {
+            if (currentPersona === 'analyst') return { status: 'DENIED', reason: 'Analyst grant restricts to pii=false.' };
+            return { status: 'ALLOWED', reason: 'Persona authorized for contact PII.' };
+          }
+        },
+        {
+          name: 'gov_id_number',
+          type: 'STRING',
+          tagsOpt1: [
+            tagPill('pii', 'true', 'bg-rose-500/15 text-rose-300 border-rose-500/30'),
+            tagPill('pii_type', 'gov_id', 'bg-rose-500/15 text-rose-300 border-rose-500/30'),
+            tagPill('data_classification', 'restricted', 'bg-rose-500/15 text-rose-300 border-rose-500/30')
+          ],
+          tagsOpt2: [
+            tagPill('pii', 'true', 'bg-rose-500/15 text-rose-300 border-rose-500/30'),
+            tagPill('pii_type', 'gov_id', 'bg-rose-500/15 text-rose-300 border-rose-500/30'),
+            tagPill('access_level', 'tier_4_restricted', 'bg-rose-500/20 text-rose-300 border-rose-500/40')
+          ],
+          eval: () => {
+            if (currentPersona === 'compliance') return { status: 'ALLOWED', reason: 'Compliance role authorized for restricted gov_id PII.' };
+            return { status: 'DENIED', reason: 'Restricted gov_id PII blocked for this persona.' };
+          }
+        },
+        {
+          name: 'raw_json_blob',
+          type: 'STRING (JSON)',
+          tagsOpt1: [
+            tagPill('classification_status', 'quarantined', 'bg-amber-500/20 text-amber-300 border-amber-500/40'),
+            tagPill('data_classification', 'restricted', 'bg-rose-500/15 text-rose-300 border-rose-500/30'),
+            tagPill('pii', 'NONE', 'bg-slate-800 text-slate-500 border-slate-700')
+          ],
+          tagsOpt2: [
+            tagPill('classification_status', 'quarantined', 'bg-amber-500/20 text-amber-300 border-amber-500/40'),
+            tagPill('data_classification', 'restricted', 'bg-rose-500/15 text-rose-300 border-rose-500/30'),
+            tagPill('pii', 'NONE', 'bg-slate-800 text-slate-500 border-slate-700')
+          ],
+          eval: () => ({ status: 'QUARANTINED', reason: 'Flagged by Stage 2 Pre-Check; awaits Steward Override.' })
+        },
+        {
+          name: 'promo_code',
+          type: 'STRING (NEW / UNSCANNED)',
+          tagsOpt1: [
+            tagPill('inherited', 'classified, internal', 'bg-slate-800/80 text-slate-400 border-slate-700'),
+            tagPill('pii', 'MISSING (LOCKED)', 'bg-rose-500/20 text-rose-300 border-rose-500/40')
+          ],
+          tagsOpt2: antiPatternOn
+            ? [
+                tagPill('inherited', 'access_level=tier_2_internal', 'bg-rose-500/25 text-rose-300 border-rose-500/50'),
+                tagPill('pii', 'MISSING', 'bg-slate-800 text-slate-500 border-slate-700')
+              ]
+            : [
+                tagPill('inherited', 'classified, internal', 'bg-slate-800/80 text-slate-400 border-slate-700'),
+                tagPill('pii', 'MISSING (LOCKED)', 'bg-rose-500/20 text-rose-300 border-rose-500/40')
+              ],
+          eval: () => {
+            if (antiPatternOn) {
+              return { status: 'LEAKED', reason: 'LEAKED via DB-level access_level inheritance before PII scan!' };
+            }
+            return { status: 'DENIED', reason: 'Default-Deny Lock: missing column-only pii tag.' };
+          }
+        }
+      ];
+
+      document.getElementById('columns-container').innerHTML = columns.map(col => {
+        const res = col.eval();
+        let badgeHtml = '';
+        let borderClass = 'border-slate-800';
+        if (res.status === 'ALLOWED') {
+          badgeHtml = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">ALLOWED</span>';
+          borderClass = 'border-emerald-500/30';
+        } else if (res.status === 'QUARANTINED') {
+          badgeHtml = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">QUARANTINED</span>';
+          borderClass = 'border-amber-500/40';
+        } else if (res.status === 'LEAKED') {
+          badgeHtml = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white animate-pulse">LEAKED (ANTI-PATTERN)</span>';
+          borderClass = 'border-rose-500';
+        } else {
+          badgeHtml = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">DENIED &bull; DEFAULT-DENY</span>';
+          borderClass = 'border-rose-500/30';
+        }
+        const tags = isOpt2 ? col.tagsOpt2 : col.tagsOpt1;
+        return `
+          <div class="bg-slate-950/80 border ${borderClass} rounded-xl p-3 space-y-2 transition-all">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-xs font-bold text-white">${col.name}</span>
+                <span class="text-[10px] font-mono text-slate-500">${col.type}</span>
+              </div>
+              ${badgeHtml}
+            </div>
+            <div class="flex flex-wrap gap-1.5">${tags.join('')}</div>
+            <div class="text-[11px] text-slate-400">${res.reason}</div>
+          </div>
+        `;
+      }).join('');
+
+      const grants = {
+        analyst: {
+          opt1: `GRANT SELECT ON LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND data_classification   IN ['public', 'internal']\n  AND pii                   = 'false'`,
+          opt2: antiPatternOn
+            ? `-- ANTI-PATTERN GRANT (Missing pii lock!)\nGRANT SELECT ON LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND access_level          = 'tier_2_internal'`
+            : `GRANT SELECT ON LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND access_level          IN ['tier_1_public', 'tier_2_internal']\n  AND pii                   = 'false'`,
+          summary: 'Standard Business Analysts can only project verified non-PII columns.'
+        },
+        marketing: {
+          opt1: `GRANT SELECT ON LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND (\n    pii = 'false'\n    OR (pii = 'true' AND pii_type IN ['name', 'contact'])\n  )`,
+          opt2: `GRANT SELECT ON LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND access_level          IN ['tier_2_internal', 'tier_3_pii_contact']\n  AND pii                   IN ['false', 'true']`,
+          summary: 'Marketing & CRM roles project non-PII plus selective name/contact PII, while gov_id stays blocked.'
+        },
+        compliance: {
+          opt1: `GRANT SELECT ON LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND data_classification   IN ['public', 'internal', 'confidential', 'restricted']\n  AND pii                   IN ['false', 'true']  -- MANDATORY LOCK`,
+          opt2: `GRANT SELECT ON LF-TAG EXPRESSION:\n  data_tier                 IN ['silver', 'gold']\n  AND classification_status IN ['classified', 'steward_approved']\n  AND access_level          IN ['tier_1_public', 'tier_2_internal', 'tier_3_pii_contact', 'tier_4_restricted']\n  AND pii                   IN ['false', 'true']  -- MANDATORY LOCK`,
+          summary: 'Even Full-Access Compliance/Legal/HR roles must explicitly include pii IN ["false","true"], keeping unscanned columns hidden.'
+        }
+      };
+
+      const g = grants[currentPersona];
+      document.getElementById('lf-grant-code').textContent = isOpt2 ? g.opt2 : g.opt1;
+      document.getElementById('lf-grant-summary').textContent = g.summary;
+    }
+
+    // -----------------------------------------------------------------------
+    // TAB 4: LIFECYCLE TAGGING PROCESS CARDS
+    // -----------------------------------------------------------------------
+    const LIFECYCLE_STAGES = [
+      {
+        step: '01',
+        title: 'Database Onboarding (T0)',
+        opt1: 'Terraform/IaC attaches data_tier & source_domain at the Database level. Never attaches pii.',
+        opt2: 'IaC attaches data_tier & source_domain at DB level. STRICT RULE: Never attach access_level or pii at DB level.'
+      },
+      {
+        step: '02',
+        title: 'Bronze Quarantine (T1)',
+        opt1: 'Bronze S3 buckets are isolated via S3/IAM policies. No Lake Formation consumer grants exist on Bronze.',
+        opt2: 'Identical to Option 1: Bronze remains S3/IAM quarantined outside LF-TBAC consumer access.'
+      },
+      {
+        step: '03',
+        title: 'Post-ETL Silver Scanning (T3)',
+        opt1: 'Shared Glue Scanner tags table (classified/internal) and columns (pii=true/false, pii_type).',
+        opt2: 'Scanner applies the 6 tags AND derives/attaches explicit access_level at table & column scope.'
+      },
+      {
+        step: '04',
+        title: 'Schema Evolution (T5)',
+        opt1: 'New columns lack a pii tag (Default-Deny). Gate Lambda queues only the new column for targeted scan.',
+        opt2: 'New columns lack column-level pii. Targeted scan assigns both pii and explicit access_level atomically.'
+      },
+      {
+        step: '05',
+        title: 'Steward Override Registry (T6b)',
+        opt1: 'Steward records override in DynamoDB (e.g., steward_approved, pii=false) to release quarantined blobs.',
+        opt2: 'Steward records override in DynamoDB including the approved explicit access_level tier.'
+      },
+      {
+        step: '06',
+        title: 'Gold OpenLineage Propagation (T7)',
+        opt1: 'DataZone OpenLineage + Propagator Lambda propagate highest-sensitivity pii, pii_type & data_classification to Gold.',
+        opt2: 'Propagator Lambda propagates column PII attributes AND recomputes the winning explicit access_level tier.'
+      }
+    ];
+
+    function renderLifecycleCards() {
+      const isOpt2 = currentOption === 2;
+      const badge = document.getElementById('deepdive-opt-badge');
+      badge.textContent = isOpt2 ? 'Highlighting: Option 2 (+ access_level)' : 'Highlighting: Option 1 (6-Tag)';
+      badge.className = isOpt2
+        ? 'px-3 py-1 rounded-lg text-xs font-mono font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 self-start'
+        : 'px-3 py-1 rounded-lg text-xs font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 self-start';
+
+      document.getElementById('lifecycle-cards').innerHTML = LIFECYCLE_STAGES.map(s => `
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-400 font-mono text-[10px] font-bold">${s.step}</span>
+            <h3 class="text-xs font-bold text-white">${s.title}</h3>
+          </div>
+          <div class="p-2.5 rounded-lg border ${!isOpt2 ? 'bg-cyan-500/10 border-cyan-500/40 text-cyan-100' : 'bg-slate-900/60 border-slate-800/80 text-slate-400'} text-[11px] leading-relaxed">
+            <span class="font-bold text-cyan-400">Opt 1:</span> ${s.opt1}
+          </div>
+          <div class="p-2.5 rounded-lg border ${isOpt2 ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-100' : 'bg-slate-900/60 border-slate-800/80 text-slate-400'} text-[11px] leading-relaxed">
+            <span class="font-bold text-indigo-400">Opt 2:</span> ${s.opt2}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // -----------------------------------------------------------------------
+    // INITIALIZE ON LOAD
+    // -----------------------------------------------------------------------
+    window.onload = function () {
+      try {
+        applyStepVisuals();
+        renderTab1ComprehensiveDocs();
+        renderSimulator();
+        renderLifecycleCards();
+        stepStartTime = performance.now();
+        animFrameId = requestAnimationFrame(animateLoop);
+      } catch (err) {
+        console.error('Visualizer initialization error:', err);
+      }
+    };
+  </script>
+</body>
+</html>
+```
