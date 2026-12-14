@@ -1,0 +1,1843 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lakehouse Design Patterns for Self-Service BI</title>
+  <!-- Tailwind CSS for clean, responsive utility styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- D3.js v7 for interactive SVG architecture diagrams -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            blueprint: {
+              bg: '#f8fafc',
+              card: '#ffffff',
+              border: '#e2e8f0',
+              ink: '#0f172a',
+              muted: '#475569',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Subtle architectural blueprint dot-grid for SVG canvas */
+    .blueprint-canvas {
+      background-color: #ffffff;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Interactive SVG Node styling */
+    .arch-node {
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+    .arch-node rect.node-box {
+      transition: stroke-width 0.18s ease, filter 0.18s ease, stroke 0.18s ease;
+    }
+    .arch-node:hover rect.node-box {
+      filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.10));
+    }
+    .arch-node.selected rect.node-box {
+      stroke-width: 2.5px;
+      filter: drop-shadow(0 0 0 3px rgba(37, 99, 235, 0.18));
+    }
+
+    .arch-link {
+      transition: opacity 0.2s ease, stroke-width 0.2s ease;
+    }
+
+    /* Smooth tab & card transitions */
+    .principle-card {
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+    }
+    .principle-card:hover {
+      border-color: #94a3b8;
+    }
+    .principle-card.active {
+      border-color: #2563eb;
+      box-shadow: 0 4px 16px -2px rgba(37, 99, 235, 0.12);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- =====================================================================
+       STICKY TOP NAVIGATION BAR
+  ====================================================================== -->
+  <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate">
+            Lakehouse Design Patterns for Self-Service BI
+          </h1>
+          <p class="text-[11px] text-slate-500 hidden sm:block">
+            Interactive Architectural Blueprint &amp; Governance Reference
+          </p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 sm:gap-2">
+        <a href="#section-patterns" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors">
+          1. Design Patterns
+        </a>
+        <a href="#section-principles" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors">
+          2. Principles
+        </a>
+        <a href="#section-considerations" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors">
+          3. Considerations
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-16">
+
+    <!-- =====================================================================
+         SECTION 1: LAKEHOUSE STANDARD DESIGN PATTERNS (INTERACTIVE D3 + SVG)
+    ====================================================================== -->
+    <section id="section-patterns" class="scroll-mt-20">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 mb-2">
+            Section 01 &bull; Interactive Architecture
+          </span>
+          <h2 class="text-2xl font-bold text-slate-900 tracking-tight">
+            Lakehouse Standard Design Patterns for Self-Service BI
+          </h2>
+          <p class="text-sm text-slate-600 mt-1 max-w-3xl">
+            Explore how curated lakehouse layers serve self-service BI, how operational near-real-time paths are gated, and how catalog discovery separates from data execution. <span class="font-medium text-slate-800">Click any component</span> to inspect its governance role, or <span class="font-medium text-slate-800">hover</span> to trace upstream/downstream lineage.
+          </p>
+        </div>
+
+        <!-- Flow Animation Toggle -->
+        <button id="btn-toggle-flow" type="button"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 shadow-sm transition-all shrink-0">
+          <span id="flow-indicator" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="flow-btn-label">Animate Data Flow</span>
+        </button>
+      </div>
+
+      <!-- Pattern Switcher Tabs -->
+      <div class="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="Architecture Patterns">
+        <button data-pattern="batch" class="pattern-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-blue-600 text-white border-blue-600 shadow-sm">
+          1. Standard Batch Self-Service (Default)
+        </button>
+        <button data-pattern="operational" class="pattern-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50">
+          2. Operational BI: Fast Silver vs. OpenSearch (Gated)
+        </button>
+        <button data-pattern="access" class="pattern-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50">
+          3. Access &amp; Consumption Topology
+        </button>
+      </div>
+
+      <!-- Main Canvas + Component Inspector Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- SVG Diagram Container -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <!-- Legend Bar -->
+          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-slate-600">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-blue-600"></span> Batch Lakehouse (Default)
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-emerald-600"></span> Governance / Certified / Catalog
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span> Operational / Provisional
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-rose-600"></span> Restricted / Non-BI
+              </span>
+            </div>
+            <span class="text-slate-400 hidden sm:inline">Hover to trace path &bull; Click to inspect</span>
+          </div>
+
+          <!-- Responsive D3 SVG Canvas -->
+          <div id="diagram-wrapper" class="blueprint-canvas w-full relative">
+            <svg id="arch-svg" viewBox="0 0 960 520" class="w-full h-auto block select-none" role="img" aria-label="Interactive Lakehouse Architecture Diagram"></svg>
+          </div>
+        </div>
+
+        <!-- Component Inspector Panel -->
+        <aside class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col gap-4">
+          <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+            <div>
+              <span id="inspector-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                Gold Layer &bull; Curated
+              </span>
+              <h3 id="inspector-title" class="text-lg font-bold text-slate-900 mt-1.5 leading-snug">
+                Gold (Curated Data Products)
+              </h3>
+            </div>
+            <span class="text-[11px] font-mono text-slate-400 bg-slate-50 px-2 py-1 rounded border border-slate-200">
+              Inspector
+            </span>
+          </div>
+
+          <div class="space-y-3.5 text-sm">
+            <div>
+              <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Role &amp; Description</h4>
+              <p id="inspector-desc" class="text-slate-700 leading-relaxed"></p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2.5 bg-slate-50 rounded-xl p-3.5 border border-slate-200/80">
+              <div>
+                <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">Freshness &amp; Access Pattern</h4>
+                <p id="inspector-freshness" class="text-xs text-slate-800 font-medium leading-relaxed"></p>
+              </div>
+              <div class="pt-2 border-t border-slate-200/80">
+                <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">Governance Rule</h4>
+                <p id="inspector-governance" class="text-xs text-slate-800 leading-relaxed"></p>
+              </div>
+            </div>
+
+            <div class="bg-blue-50/60 rounded-xl p-3.5 border border-blue-100">
+              <h4 class="text-[11px] font-bold uppercase tracking-wider text-blue-700 mb-1 flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                Why This Design?
+              </h4>
+              <p id="inspector-why" class="text-xs text-slate-700 leading-relaxed"></p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 2: GOVERNING PRINCIPLES & FRESHNESS TRADE-OFF EXPLORER
+    ====================================================================== -->
+    <section id="section-principles" class="scroll-mt-20 pt-4 border-t border-slate-200">
+      <div class="mb-6">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 mb-2">
+          Section 02 &bull; Governance Foundation
+        </span>
+        <h2 class="text-2xl font-bold text-slate-900 tracking-tight">
+          Governing Principles
+        </h2>
+        <p class="text-sm text-slate-600 mt-1 max-w-3xl">
+          Enforced through permissions and automated CI publish gates—not static documentation. Click any principle card to inspect its enforcement rule.
+        </p>
+      </div>
+
+      <!-- Source Frameworks Strip -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 mb-6 flex flex-wrap items-center gap-3 shadow-sm">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">Grounded In:</span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+          DAMA-DMBOK <span class="font-normal text-slate-500">(Governance, Metadata, Quality, Master Data)</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+          Data Mesh <span class="font-normal text-slate-500">(Data as a Product, Federated Governance)</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+          Data Contracts <span class="font-normal text-slate-500">(Schema, SLA, Late-Data &amp; CI Gates)</span>
+        </span>
+      </div>
+
+      <!-- 5 Interactive Governing Principle Cards -->
+      <div id="principles-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+        <!-- Populated dynamically by JS for clean interactive expand/select -->
+      </div>
+
+      <!-- Interactive Freshness Tier & Trade-off Explorer -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Freshness Tier &amp; Trade-off Explorer</h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Fresher data means lighter modeling, higher restatement risk, and standing infrastructure cost. Select a tier to compare trade-offs.
+            </p>
+          </div>
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 self-start sm:self-auto">
+            Default: Hourly to Multi-Hour (Import/Extract)
+          </span>
+        </div>
+
+        <!-- Tier Selector Buttons -->
+        <div id="tier-buttons" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-6">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Tier Trade-off Visual Details -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center bg-slate-50 rounded-xl p-4 sm:p-5 border border-slate-200">
+          <div class="lg:col-span-5 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <span id="tier-detail-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold"></span>
+              <span id="tier-detail-mode" class="text-xs font-semibold text-slate-600"></span>
+            </div>
+            <h4 id="tier-detail-title" class="text-lg font-bold text-slate-900"></h4>
+            <p id="tier-detail-usecases" class="text-xs text-slate-600 leading-relaxed"></p>
+            <div class="pt-2 border-t border-slate-200 text-xs text-slate-700">
+              <span class="font-semibold text-slate-900">Gate / Rule: </span>
+              <span id="tier-detail-rule"></span>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <!-- Meter 1: Modeling Depth -->
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200">
+              <div class="flex justify-between items-center text-xs font-semibold text-slate-700 mb-2">
+                <span>Modeling Depth</span>
+                <span id="meter-modeling-label" class="text-blue-700"></span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="meter-modeling-bar" class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: 75%"></div>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-2">Conformance, joins &amp; business logic</p>
+            </div>
+
+            <!-- Meter 2: Cost & Complexity -->
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200">
+              <div class="flex justify-between items-center text-xs font-semibold text-slate-700 mb-2">
+                <span>Cost &amp; Complexity</span>
+                <span id="meter-cost-label" class="text-amber-700"></span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="meter-cost-bar" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 35%"></div>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-2">Compute, compaction &amp; standing ops</p>
+            </div>
+
+            <!-- Meter 3: Restatement Risk -->
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200">
+              <div class="flex justify-between items-center text-xs font-semibold text-slate-700 mb-2">
+                <span>Restatement Risk</span>
+                <span id="meter-restatement-label" class="text-rose-700"></span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="meter-restatement-bar" class="h-full bg-rose-500 rounded-full transition-all duration-300" style="width: 30%"></div>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-2">Late receipts &amp; provisional numbers</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 3: KEY DESIGN CONSIDERATIONS (INTERACTIVE TABS)
+    ====================================================================== -->
+    <section id="section-considerations" class="scroll-mt-20 pt-4 border-t border-slate-200 pb-12">
+      <div class="mb-6">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300 mb-2">
+          Section 03 &bull; Deep-Dive Decisions
+        </span>
+        <h2 class="text-2xl font-bold text-slate-900 tracking-tight">
+          Key Design Considerations
+        </h2>
+        <p class="text-sm text-slate-600 mt-1 max-w-3xl">
+          Practical architectural trade-offs for caching, multi-tenant security, client master data harmonization, and metadata-driven data products.
+        </p>
+      </div>
+
+      <!-- Consideration Tabs -->
+      <div class="flex flex-wrap gap-2 mb-5" role="tablist">
+        <button data-tab="caching" class="cons-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-slate-900 text-white border-slate-900 shadow-sm">
+          1. Caching Strategy (Athena vs. Redshift)
+        </button>
+        <button data-tab="rls" class="cons-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:bg-slate-50">
+          2. Row-Level Security &amp; Corporate Identity
+        </button>
+        <button data-tab="harmonization" class="cons-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:bg-slate-50">
+          3. Client Harmonization
+        </button>
+        <button data-tab="product" class="cons-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:bg-slate-50">
+          4. Data as a Product (Metadata Contract)
+        </button>
+        <button data-tab="antipatterns" class="cons-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:bg-slate-50">
+          5. Anti-Patterns to Avoid
+        </button>
+      </div>
+
+      <!-- TAB 1: CACHING STRATEGY -->
+      <div id="tab-caching" class="cons-panel bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Interactive Mini-Diagram -->
+          <div class="lg:col-span-6 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-slate-900">Where Should the Cache Live?</h3>
+              <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Recommended: Serving Engine
+              </span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              For a custom drag-and-drop report builder, centralize <strong>data caching</strong> in the lakehouse serving engine so RLS stays enforced and warm hits are shared across users. Restrict the <strong>builder app cache</strong> to catalog metadata and UI state.
+            </p>
+            <div class="blueprint-canvas rounded-xl border border-slate-200 p-3">
+              <svg viewBox="0 0 540 240" class="w-full h-auto block">
+                <defs>
+                  <marker id="mini-arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+                  </marker>
+                  <marker id="mini-arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+                  </marker>
+                </defs>
+                <!-- Left: Custom Builder -->
+                <rect x="14" y="24" width="150" height="190" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                <text x="89" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Custom Report Builder</text>
+                <rect x="26" y="60" width="126" height="58" rx="7" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+                <text x="89" y="79" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">App Cache (Light)</text>
+                <text x="89" y="94" text-anchor="middle" font-size="9" fill="#047857">Catalog Metadata,</text>
+                <text x="89" y="106" text-anchor="middle" font-size="9" fill="#047857">Glossary &amp; UI State</text>
+
+                <rect x="26" y="130" width="126" height="70" rx="7" fill="#fff1f2" stroke="#e11d48" stroke-width="1.2" stroke-dasharray="4 3"/>
+                <text x="89" y="150" text-anchor="middle" font-size="10" font-weight="700" fill="#9f1239">Avoid Row Caching</text>
+                <text x="89" y="165" text-anchor="middle" font-size="8.5" fill="#be123c">Risk of stale data drift</text>
+                <text x="89" y="178" text-anchor="middle" font-size="8.5" fill="#be123c">&amp; tenant RLS leaks</text>
+
+                <!-- Middle: Serving Engine Cache -->
+                <rect x="206" y="24" width="166" height="190" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+                <text x="289" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">Serving Engine Cache</text>
+                <rect x="218" y="60" width="142" height="44" rx="7" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2"/>
+                <text x="289" y="79" text-anchor="middle" font-size="10" font-weight="700" fill="#1d4ed8">RAM Result Cache</text>
+                <text x="289" y="93" text-anchor="middle" font-size="8.5" fill="#475569">Sub-second repeat hits</text>
+
+                <rect x="218" y="114" width="142" height="44" rx="7" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2"/>
+                <text x="289" y="133" text-anchor="middle" font-size="10" font-weight="700" fill="#1d4ed8">Materialized Views / SSD</text>
+                <text x="289" y="147" text-anchor="middle" font-size="8.5" fill="#475569">Accelerates slice-and-dice</text>
+
+                <rect x="218" y="168" width="142" height="34" rx="7" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+                <text x="289" y="189" text-anchor="middle" font-size="9.5" font-weight="700" fill="#065f46">Centralized RLS Enforced</text>
+
+                <!-- Right: Lakehouse Gold -->
+                <rect x="412" y="56" width="114" height="126" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                <text x="469" y="96" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Iceberg Gold</text>
+                <text x="469" y="112" text-anchor="middle" font-size="9.5" fill="#475569">Curated Marts</text>
+                <text x="469" y="126" text-anchor="middle" font-size="9.5" fill="#475569">(S3 Object Store)</text>
+
+                <!-- Arrows -->
+                <line x1="164" y1="118" x2="202" y2="118" stroke="#2563eb" stroke-width="2" marker-end="url(#mini-arrow-blue)"/>
+                <line x1="372" y1="118" x2="408" y2="118" stroke="#2563eb" stroke-width="2" marker-end="url(#mini-arrow-blue)"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Athena vs Redshift Comparison -->
+          <div class="lg:col-span-6 space-y-3">
+            <h3 class="text-base font-bold text-slate-900">Athena (Serverless) vs. Redshift (Serving Layer)</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              Engine selection is <strong>use-case specific</strong>. Keep Athena + Import/Extract for standard batch BI; justify Redshift specifically for high-concurrency custom drag-and-drop workloads.
+            </p>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <th class="py-2.5 px-3 font-semibold">Capability</th>
+                    <th class="py-2.5 px-3 font-semibold text-amber-800 bg-amber-50/50">Amazon Athena (Serverless)</th>
+                    <th class="py-2.5 px-3 font-semibold text-blue-800 bg-blue-50/50">Amazon Redshift</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 text-slate-700">
+                  <tr>
+                    <td class="py-2.5 px-3 font-semibold text-slate-900">Caching Model</td>
+                    <td class="py-2.5 px-3">Stateless S3 scan; exact-SQL-match result reuse only (no slice-and-dice acceleration).</td>
+                    <td class="py-2.5 px-3">Local SSD managed storage, RAM result cache &amp; auto Materialized Views.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 px-3 font-semibold text-slate-900">Interactive Latency</td>
+                    <td class="py-2.5 px-3">Cold planning latency per click; scan cost spikes on rapid UI filtering.</td>
+                    <td class="py-2.5 px-3">Sub-second slicing via sort keys, zone-map pruning &amp; concurrency scaling.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 px-3 font-semibold text-slate-900">Best-Fit Use Cases</td>
+                    <td class="py-2.5 px-3 font-medium text-slate-900">Batch BI extracts (Power BI/Tableau), ad-hoc SQL, filtered live drill-throughs.</td>
+                    <td class="py-2.5 px-3 font-medium text-blue-900">High-concurrency custom drag-and-drop report builder on curated Gold marts.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ROW-LEVEL SECURITY (RLS) & CORPORATE IDENTITY -->
+      <div id="tab-rls" class="cons-panel hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Engine-Enforced Row-Level Security Linked to Corporate Identity</h3>
+          <p class="text-xs text-slate-600 mt-1 max-w-3xl">
+            Because curated Gold datasets consolidate data across all clients, tenant isolation must be enforced at the lakehouse/query engine layer—never solely by application-injected SQL filters.
+          </p>
+        </div>
+
+        <!-- SVG Identity-to-Data Flow -->
+        <div class="blueprint-canvas rounded-xl border border-slate-200 p-4 overflow-x-auto">
+          <svg viewBox="0 0 880 180" class="w-full min-w-[680px] h-auto block">
+            <defs>
+              <marker id="rls-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+              </marker>
+            </defs>
+            <!-- Step 1 -->
+            <rect x="12" y="34" width="155" height="112" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.8"/>
+            <text x="89" y="58" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">1. Corporate IdP</text>
+            <text x="89" y="76" text-anchor="middle" font-size="9.5" fill="#475569">SAML / OIDC SSO</text>
+            <rect x="26" y="90" width="127" height="42" rx="6" fill="#ecfdf5"/>
+            <text x="89" y="108" text-anchor="middle" font-size="9" font-weight="600" fill="#047857">Authenticates User</text>
+            <text x="89" y="122" text-anchor="middle" font-size="8.5" fill="#047857">&amp; Corporate Role</text>
+
+            <!-- Step 2 -->
+            <rect x="195" y="34" width="155" height="112" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.8"/>
+            <text x="272" y="58" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">2. Identity Claims</text>
+            <text x="272" y="76" text-anchor="middle" font-size="9.5" fill="#475569">STS Session Tags / JWT</text>
+            <rect x="209" y="90" width="127" height="42" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+            <text x="272" y="108" text-anchor="middle" font-size="9" font-family="monospace" fill="#0f172a">user, role,</text>
+            <text x="272" y="122" text-anchor="middle" font-size="9" font-family="monospace" fill="#0f172a">client_ids=[C104]</text>
+
+            <!-- Step 3 -->
+            <rect x="378" y="34" width="175" height="112" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+            <text x="465" y="58" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">3. Lake Formation / Engine</text>
+            <text x="465" y="76" text-anchor="middle" font-size="9.5" fill="#047857">Data Cell Filters &amp; RLS Policy</text>
+            <rect x="392" y="90" width="147" height="42" rx="6" fill="#ffffff" stroke="#6ee7b7"/>
+            <text x="465" y="108" text-anchor="middle" font-size="9" font-weight="600" fill="#0f172a">Evaluates Predicate</text>
+            <text x="465" y="122" text-anchor="middle" font-size="8.5" font-family="monospace" fill="#059669">client_key IN (claims)</text>
+
+            <!-- Step 4 -->
+            <rect x="581" y="34" width="135" height="112" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+            <text x="648" y="58" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">4. Gold Table</text>
+            <text x="648" y="76" text-anchor="middle" font-size="9.5" fill="#475569">Consolidated</text>
+            <text x="648" y="90" text-anchor="middle" font-size="9.5" fill="#475569">Multi-Tenant</text>
+            <text x="648" y="114" text-anchor="middle" font-size="8.5" fill="#1d4ed8">All Clients Stored</text>
+            <text x="648" y="127" text-anchor="middle" font-size="8.5" fill="#1d4ed8">in One Schema</text>
+
+            <!-- Step 5 -->
+            <rect x="744" y="34" width="124" height="112" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
+            <text x="806" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">5. Scoped Result</text>
+            <rect x="758" y="82" width="96" height="46" rx="6" fill="#eff6ff" stroke="#93c5fd"/>
+            <text x="806" y="102" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1d4ed8">Client C104</text>
+            <text x="806" y="116" text-anchor="middle" font-size="8.5" fill="#475569">Rows Only</text>
+
+            <!-- Connectors -->
+            <line x1="167" y1="90" x2="191" y2="90" stroke="#059669" stroke-width="2" marker-end="url(#rls-arrow)"/>
+            <line x1="350" y1="90" x2="374" y2="90" stroke="#059669" stroke-width="2" marker-end="url(#rls-arrow)"/>
+            <line x1="553" y1="90" x2="577" y2="90" stroke="#059669" stroke-width="2" marker-end="url(#rls-arrow)"/>
+            <line x1="716" y1="90" x2="740" y2="90" stroke="#059669" stroke-width="2" marker-end="url(#rls-arrow)"/>
+          </svg>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl bg-rose-50/60 border border-rose-200">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-rose-800 mb-1">Avoid Shared Service Principal + App WHERE</h4>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              If the custom report builder connects via a single shared JDBC service principal and injects <code class="font-mono bg-white px-1 py-0.5 rounded border border-rose-200">WHERE client_id = ?</code> in app code, a single query-builder bug can leak cross-tenant rows. Push user identity down via STS session tags or identity-passed roles.
+            </p>
+          </div>
+          <div class="p-4 rounded-xl bg-amber-50/60 border border-amber-200">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-amber-800 mb-1">Protect BI Cached Extracts</h4>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              Internal BI can safely use shared Import/extracts with Power BI/Tableau RLS roles. For external client-facing BI, enforce per-tenant isolated workspaces/extracts or switch to live DirectQuery with identity pass-through so cached extracts never cross tenant boundaries.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CLIENT HARMONIZATION -->
+      <div id="tab-harmonization" class="cons-panel hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Client Harmonization (Master Reference Data)</h3>
+            <p class="text-xs text-slate-600 mt-0.5">
+              Client Master / Crosswalk is maintained separately outside individual source pipelines and ingested into the lakehouse. Toggle between the two serving patterns:
+            </p>
+          </div>
+          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1 shrink-0">
+            <button data-harm="dimension" class="harm-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-blue-700 shadow-sm transition-all">
+              Option A: Separate Dimension
+            </button>
+            <button data-harm="embedded" class="harm-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all">
+              Option B: Embedded in Gold
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <!-- Interactive SVG -->
+          <div class="lg:col-span-7 blueprint-canvas rounded-xl border border-slate-200 p-4">
+            <svg id="harm-svg" viewBox="0 0 560 220" class="w-full h-auto block"></svg>
+          </div>
+
+          <!-- Comparison Notes -->
+          <div class="lg:col-span-5 space-y-3">
+            <div id="harm-detail-box" class="p-4 rounded-xl bg-blue-50/60 border border-blue-200">
+              <h4 id="harm-detail-title" class="text-sm font-bold text-blue-900 mb-1"></h4>
+              <p id="harm-detail-desc" class="text-xs text-slate-700 leading-relaxed mb-2"></p>
+              <p id="harm-detail-best" class="text-xs font-medium text-blue-800"></p>
+            </div>
+            <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-1">Recommended Hybrid Pattern</h4>
+              <p class="text-xs text-slate-700 leading-relaxed">
+                Maintain <strong><code class="font-mono">dim_client</code></strong> as the governed master dimension in Silver/Gold for current attributes, hierarchy changes, and RLS joins. Materialize point-in-time client attributes into wide Gold marts only where historical attribution (e.g., billing) or zero-join drag-and-drop speed is required.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: DATA AS A PRODUCT (LIVE METADATA CONTRACT PREVIEW) -->
+      <div id="tab-product" class="cons-panel hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Data as a Product — Catalog Metadata Contract Preview</h3>
+            <p class="text-xs text-slate-600 mt-0.5">
+              Example of the live metadata card rendered by the Custom Report Builder from the Catalog API before a user runs a single query.
+            </p>
+          </div>
+          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1 shrink-0">
+            <button data-prod="certified" class="prod-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-emerald-700 shadow-sm transition-all">
+              Certified Batch Gold
+            </button>
+            <button data-prod="provisional" class="prod-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all">
+              Provisional Fast Silver
+            </button>
+          </div>
+        </div>
+
+        <!-- Product Card Mockup -->
+        <div id="product-card-container" class="rounded-2xl border-2 border-emerald-200 bg-slate-50/70 p-5 transition-all">
+          <div class="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 border-b border-slate-200">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                <span id="prod-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold"></span>
+                <span id="prod-tier-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200"></span>
+                <span id="prod-ownership-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200"></span>
+              </div>
+              <h4 id="prod-name" class="text-lg font-bold text-slate-900"></h4>
+              <p id="prod-desc" class="text-xs text-slate-600 mt-0.5"></p>
+            </div>
+            <div class="text-left md:text-right shrink-0 bg-white px-3.5 py-2 rounded-xl border border-slate-200">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Data As Of</div>
+              <div id="prod-asof" class="text-xs font-mono font-bold text-slate-900 mt-0.5"></div>
+              <div id="prod-sla" class="text-[11px] text-slate-500 mt-0.5"></div>
+            </div>
+          </div>
+
+          <!-- Quality Metrics Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 my-4">
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200">
+              <div class="text-[11px] font-medium text-slate-500">Completeness</div>
+              <div id="prod-q-complete" class="text-xl font-bold text-slate-900 mt-0.5"></div>
+            </div>
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200">
+              <div class="text-[11px] font-medium text-slate-500">Freshness SLA Met (30d)</div>
+              <div id="prod-q-freshness" class="text-xl font-bold text-slate-900 mt-0.5"></div>
+            </div>
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200">
+              <div class="text-[11px] font-medium text-slate-500">Client Harmonization Match</div>
+              <div id="prod-q-harm" class="text-xl font-bold text-slate-900 mt-0.5"></div>
+            </div>
+          </div>
+
+          <!-- Governance & CI Gates Row -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200 space-y-1.5">
+              <div class="font-bold text-slate-900">Contract &amp; Ownership</div>
+              <div><span class="text-slate-500">Owner / Steward:</span> <span id="prod-owner" class="font-medium text-slate-800"></span></div>
+              <div><span class="text-slate-500">Late-Data Policy:</span> <span id="prod-latedata" class="font-medium text-slate-800"></span></div>
+              <div><span class="text-slate-500">Security / RLS:</span> <span id="prod-rls" class="font-medium text-slate-800"></span></div>
+            </div>
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200 space-y-1.5">
+              <div class="font-bold text-slate-900">CI Publish Gate Checks</div>
+              <ul id="prod-ci-list" class="space-y-1 text-slate-700"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: ANTI-PATTERNS TO AVOID -->
+      <div id="tab-antipatterns" class="cons-panel hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                Architectural Guardrails
+              </span>
+              <h3 class="text-base font-bold text-slate-900">Major Anti-Patterns to Completely Avoid</h3>
+            </div>
+            <p class="text-xs text-slate-600 max-w-3xl">
+              Shortcuts that silently erode trust, create shadow warehouses, leak multi-tenant data, or inflate standing costs. Filter by domain to inspect why each pattern fails and what to build instead.
+            </p>
+          </div>
+
+          <!-- Category Filter Pills -->
+          <div id="ap-filter-bar" class="flex flex-wrap gap-1.5 shrink-0">
+            <!-- Populated dynamically by JS -->
+          </div>
+        </div>
+
+        <!-- Visual Contrast Banner: Anti-Pattern vs Target Architecture -->
+        <div class="blueprint-canvas rounded-xl border border-slate-200 p-4 overflow-x-auto">
+          <svg viewBox="0 0 880 142" class="w-full min-w-[660px] h-auto block" role="img" aria-label="Anti-Pattern vs Recommended Architecture Contrast">
+            <defs>
+              <marker id="ap-arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/>
+              </marker>
+              <marker id="ap-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+              </marker>
+            </defs>
+
+            <!-- Left Side: Anti-Pattern (Fragmented / Shadow Store) -->
+            <rect x="8" y="8" width="414" height="126" rx="10" fill="#fff1f2" fill-opacity="0.7" stroke="#fecdd3" stroke-width="1.5"/>
+            <text x="22" y="27" font-size="10" font-weight="700" fill="#9f1239" letter-spacing="0.05em">AVOID: SHADOW STORES &amp; SPLIT SOURCES OF TRUTH</text>
+
+            <rect x="22" y="42" width="110" height="76" rx="8" fill="#ffffff" stroke="#e11d48" stroke-width="1.4"/>
+            <text x="77" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#881337">Multiple Master</text>
+            <text x="77" y="82" text-anchor="middle" font-size="10" font-weight="700" fill="#881337">&amp; Glossaries</text>
+            <text x="77" y="99" text-anchor="middle" font-size="8.5" fill="#be123c">Conflicting KPIs</text>
+
+            <rect x="160" y="42" width="112" height="76" rx="8" fill="#ffffff" stroke="#e11d48" stroke-width="1.4" stroke-dasharray="4 3"/>
+            <text x="216" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#881337">Builder / BI</text>
+            <text x="216" y="82" text-anchor="middle" font-size="10" font-weight="700" fill="#881337">Shadow DB</text>
+            <text x="216" y="99" text-anchor="middle" font-size="8.5" fill="#be123c">Stale + RLS Drift</text>
+
+            <rect x="300" y="42" width="108" height="76" rx="8" fill="#ffffff" stroke="#e11d48" stroke-width="1.4"/>
+            <text x="354" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#881337">App WHERE</text>
+            <text x="354" y="82" text-anchor="middle" font-size="10" font-weight="700" fill="#881337">&amp; Raw Access</text>
+            <text x="354" y="99" text-anchor="middle" font-size="8.5" fill="#be123c">Leak &amp; Scan Risk</text>
+
+            <line x1="132" y1="80" x2="156" y2="80" stroke="#e11d48" stroke-width="1.6" stroke-dasharray="3 2" marker-end="url(#ap-arrow-red)"/>
+            <line x1="272" y1="80" x2="296" y2="80" stroke="#e11d48" stroke-width="1.6" stroke-dasharray="3 2" marker-end="url(#ap-arrow-red)"/>
+
+            <!-- Right Side: Recommended Pattern -->
+            <rect x="458" y="8" width="414" height="126" rx="10" fill="#ecfdf5" fill-opacity="0.7" stroke="#a7f3d0" stroke-width="1.5"/>
+            <text x="472" y="27" font-size="10" font-weight="700" fill="#065f46" letter-spacing="0.05em">TARGET: SINGLE LAKEHOUSE TRUTH &amp; ENGINE GOVERNANCE</text>
+
+            <rect x="472" y="42" width="112" height="76" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+            <text x="528" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">1 Catalog +</text>
+            <text x="528" y="82" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">1 Client Master</text>
+            <text x="528" y="99" text-anchor="middle" font-size="8.5" fill="#047857">Consistent Terms</text>
+
+            <rect x="612" y="42" width="112" height="76" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+            <text x="668" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">Gold + Serving</text>
+            <text x="668" y="82" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">Engine Cache</text>
+            <text x="668" y="99" text-anchor="middle" font-size="8.5" fill="#047857">No Row Copies</text>
+
+            <rect x="752" y="42" width="106" height="76" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+            <text x="805" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">Engine RLS +</text>
+            <text x="805" y="82" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">CI Gates</text>
+            <text x="805" y="99" text-anchor="middle" font-size="8.5" fill="#047857">Zero-Trust BI</text>
+
+            <line x1="584" y1="80" x2="608" y2="80" stroke="#059669" stroke-width="1.8" marker-end="url(#ap-arrow-green)"/>
+            <line x1="724" y1="80" x2="748" y2="80" stroke="#059669" stroke-width="1.8" marker-end="url(#ap-arrow-green)"/>
+          </svg>
+        </div>
+
+        <!-- Anti-Patterns Cards Grid -->
+        <div id="antipatterns-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
+    Lakehouse Design Patterns for Self-Service BI &bull; Interactive Architectural Blueprint
+  </footer>
+
+  <!-- =====================================================================
+       APPLICATION JAVASCRIPT (D3.js v7 + INTERACTIVE STATE)
+  ====================================================================== -->
+  <script>
+    /* -----------------------------------------------------------------------
+       1. ARCHITECTURE PATTERNS DATA (SECTION 1)
+    ------------------------------------------------------------------------ */
+    const THEME_COLORS = {
+      batch: { fill: '#eff6ff', stroke: '#2563eb', badgeBg: '#dbeafe', badgeText: '#1d4ed8', dot: '#2563eb' },
+      gov:   { fill: '#ecfdf5', stroke: '#059669', badgeBg: '#d1fae5', badgeText: '#047857', dot: '#059669' },
+      ops:   { fill: '#fffbeb', stroke: '#d97706', badgeBg: '#fef3c7', badgeText: '#b45309', dot: '#d97706' },
+      risk:  { fill: '#fff1f2', stroke: '#e11d48', badgeBg: '#ffe4e6', badgeText: '#be123c', dot: '#e11d48' },
+      slate: { fill: '#f8fafc', stroke: '#475569', badgeBg: '#f1f5f9', badgeText: '#334155', dot: '#475569' }
+    };
+
+    const PATTERNS = {
+      batch: {
+        defaultNode: 'gold',
+        lanes: [
+          { x: 20, y: 18, w: 920, h: 108, label: 'GOVERNANCE & CATALOG PLANE (METADATA & CONTROL ONLY — NEVER RETURNS ROWS)', color: '#ecfdf5', stroke: '#a7f3d0', text: '#065f46' },
+          { x: 20, y: 146, w: 920, h: 250, label: 'STANDARD BATCH LAKEHOUSE DATA PLANE (SOURCE OF TRUTH)', color: '#f8fafc', stroke: '#cbd5e1', text: '#334155' },
+          { x: 20, y: 412, w: 920, h: 90, label: 'CONTROLLED EXCEPTION: FILTERED LIVE DRILL-THROUGH', color: '#fffbeb', stroke: '#fde68a', text: '#92400e' }
+        ],
+        nodes: [
+          {
+            id: 'catalog', x: 50, y: 48, w: 250, h: 64, type: 'gov',
+            label: 'Catalog API & Business Glossary', sub: 'Discovery, SLA, Owner, Quality',
+            badge: 'Governance Plane',
+            desc: 'Central metadata plane exposing certified datasets, business definitions, SLA contracts, owners, and quality status. Strictly separates discovery from row execution.',
+            freshness: 'Real-time metadata API; never returns data rows.',
+            governance: 'Every published Gold view must register Tier, SLA, Owner, Intended Use, and Quality Status via CI.',
+            why: 'Gives self-service users and the Custom Builder a single trusted storefront without exposing raw storage or unmodeled tables.'
+          },
+          {
+            id: 'ci_gate', x: 355, y: 48, w: 250, h: 64, type: 'gov',
+            label: 'CI Publish & Permission Gates', sub: 'Automated Contract & RLS Checks',
+            badge: 'Enforcement',
+            desc: 'Automated CI/CD publish checklist paired with IAM/Lake Formation permissions. Blocks uncertified schemas or missing metadata from reaching BI roles.',
+            freshness: 'Enforced on every schema/view deployment.',
+            governance: 'Permissions and CI gates enforce standards—not static wiki documentation.',
+            why: 'Prevents shadow reporting on Bronze/Silver and guarantees certified views always carry valid SLAs and RLS policies.'
+          },
+          {
+            id: 'sources', x: 40, y: 210, w: 120, h: 72, type: 'slate',
+            label: 'Operational Sources', sub: 'Apps, Forms, APIs',
+            badge: 'Source Systems',
+            desc: 'Upstream transactional databases, SaaS platforms, and event-producing APIs (e.g., DynamoDB, Digital Forms, SMS/Email, Document Archives).',
+            freshness: 'Continuous operational writes; never queried directly by BI.',
+            governance: 'Self-service BI is strictly blocked from querying operational sources.',
+            why: 'Protects transactional workloads from analytical scan spikes and ensures BI consumes harmonized, audited data.'
+          },
+          {
+            id: 'ingest', x: 185, y: 210, w: 115, h: 72, type: 'batch',
+            label: 'Event-Driven Batch', sub: 'Streams + Full Load',
+            badge: 'Ingestion',
+            desc: 'One-off historical full load followed by event-driven batch windows landing raw records into the lakehouse.',
+            freshness: 'Batch window floor (minutes to tens of minutes).',
+            governance: 'A downstream Gold table can never promise freshness tighter than its slowest upstream batch window.',
+            why: 'Balances low ingestion cost with reliable schema handling and replayability.'
+          },
+          {
+            id: 'bronze', x: 325, y: 210, w: 100, h: 72, type: 'batch',
+            label: 'Bronze', sub: 'Raw & Immutable',
+            badge: 'Raw Layer',
+            desc: 'Immutable, append-only landing zone preserving raw source payloads and ingestion timestamps for auditability and replay.',
+            freshness: 'Updated per ingestion window.',
+            governance: 'Restricted to data engineering pipelines; denied to BI roles.',
+            why: 'Provides a clean recovery and audit baseline without coupling BI consumers to raw source schema drift.'
+          },
+          {
+            id: 'silver', x: 450, y: 210, w: 115, h: 72, type: 'batch',
+            label: 'Silver', sub: 'Conformed & Harmonized',
+            badge: 'Conformed Layer',
+            desc: 'Cleaned, deduplicated, timezone-aware Iceberg tables with harmonized client keys and standardized event vocabulary.',
+            freshness: 'Intra-day batch cadence.',
+            governance: 'Internal engineering & controlled event-grain drill-through only; not a general BI browsing layer.',
+            why: 'Solves client harmonization and schema conformance once so all downstream Gold marts agree.'
+          },
+          {
+            id: 'gold', x: 590, y: 210, w: 125, h: 72, type: 'batch',
+            label: 'Gold', sub: 'Curated Data Products',
+            badge: 'Gold Layer • Default',
+            desc: 'Purpose-built dimensional marts and aggregates (one dataset per report grain: billing, funnels, delivery performance).',
+            freshness: 'Default: Hourly to multi-hour (or daily for finance/billing).',
+            governance: 'Declares Tier, SLA, Owner, Late-Data Policy, and RLS boundary.',
+            why: 'Aggregated Gold marts keep BI fast, consistent across tools, and low-cost via Import/Extract.'
+          },
+          {
+            id: 'serving', x: 740, y: 180, w: 180, h: 64, type: 'gov',
+            label: 'Certified Views & Semantic', sub: 'JDBC + Bounded API',
+            badge: 'Serving Layer',
+            desc: 'Certified SQL views, shared metric definitions, and table/column comments exposed over JDBC (high-volume BI) and bounded APIs.',
+            freshness: 'Refreshed immediately when Gold lands.',
+            governance: 'Only certified views are granted to BI roles; RLS enforced at engine layer.',
+            why: 'Ensures Power BI, Tableau, and Custom Builder compute identical KPIs.'
+          },
+          {
+            id: 'bi_tools', x: 740, y: 270, w: 180, h: 98, type: 'batch',
+            label: 'Self-Service BI Consumers', sub: 'Power BI • Tableau • Custom Builder',
+            badge: 'Consumption',
+            desc: 'Power BI and Tableau use Import/Extract on certified views. Custom Report Builder reads the Catalog API for discovery and executes queries via JDBC/API so users never see the seam.',
+            freshness: 'Import/Extract refreshed post-Gold (recommended default).',
+            governance: 'Tenant-owned data isolated via RLS; external extracts isolated per tenant.',
+            why: 'Delivers fast, consistent self-service exploration without overwhelming the lakehouse.'
+          },
+          {
+            id: 'drillthrough', x: 450, y: 432, w: 300, h: 56, type: 'ops',
+            label: 'Live Filtered Drill-Through', sub: 'Event Grain • Mandatory client + date Filter',
+            badge: 'Controlled Live',
+            desc: 'Targeted investigation path querying Silver/Gold event-grain tables live—never imported into BI memory.',
+            freshness: 'Live query against latest Silver/Gold partition.',
+            governance: 'Mandatory client_id and date predicates enforced; underlying table partitioned/sorted accordingly.',
+            why: 'Supports deep root-cause investigation without bloating BI extracts or triggering full-table scans.'
+          }
+        ],
+        links: [
+          { source: 'sources', target: 'ingest', style: 'batch' },
+          { source: 'ingest', target: 'bronze', style: 'batch' },
+          { source: 'bronze', target: 'silver', style: 'batch' },
+          { source: 'silver', target: 'gold', style: 'batch' },
+          { source: 'gold', target: 'serving', style: 'batch' },
+          { source: 'serving', target: 'bi_tools', style: 'batch' },
+          { source: 'catalog', target: 'ci_gate', style: 'gov', dashed: true },
+          { source: 'ci_gate', target: 'serving', style: 'gov', dashed: true },
+          { source: 'catalog', target: 'bi_tools', style: 'gov', dashed: true },
+          { source: 'silver', target: 'drillthrough', style: 'ops', dashed: true },
+          { source: 'drillthrough', target: 'bi_tools', style: 'ops', dashed: true }
+        ]
+      },
+
+      operational: {
+        defaultNode: 'fast_silver',
+        lanes: [
+          { x: 20, y: 18, w: 920, h: 112, label: 'BATCH SOURCE OF TRUTH (RECONCILED REPORTING)', color: '#eff6ff', stroke: '#bfdbfe', text: '#1e3a8a' },
+          { x: 20, y: 146, w: 920, h: 215, label: 'GATED OPERATIONAL BI (PROVISIONAL • NAMED CONSUMER REQUIRED)', color: '#fffbeb', stroke: '#fde68a', text: '#92400e' },
+          { x: 20, y: 378, w: 920, h: 122, label: 'NON-BI & FORBIDDEN PATHS (EXPLICITLY SEPARATED)', color: '#fff1f2', stroke: '#fecdd3', text: '#9f1239' }
+        ],
+        nodes: [
+          {
+            id: 'op_src', x: 40, y: 175, w: 135, h: 80, type: 'slate',
+            label: 'Operational Streams', sub: 'CDC / Event Bus',
+            badge: 'Source Events',
+            desc: 'Real-time event streams emitted by operational applications, messaging APIs, and transactional stores.',
+            freshness: 'Sub-second event emission.',
+            governance: 'Direct BI queries against operational databases are strictly forbidden.',
+            why: 'Decouples operational systems from analytical and monitoring workloads.'
+          },
+          {
+            id: 'op_batch', x: 240, y: 46, w: 220, h: 66, type: 'batch',
+            label: 'Bronze → Silver → Gold', sub: 'Batch Reconciled Pipeline',
+            badge: 'Source of Truth',
+            desc: 'Standard batch lakehouse pipeline producing reconciled, restatement-controlled Gold datasets.',
+            freshness: 'Hourly to daily tier.',
+            governance: 'Always remains the official source of truth for finance, billing, and executive KPIs.',
+            why: 'Allows late events to settle and prevents provisional monitoring numbers from corrupting reported figures.'
+          },
+          {
+            id: 'op_bi_std', x: 540, y: 46, w: 200, h: 66, type: 'batch',
+            label: 'Standard BI Reports', sub: 'Import / Extract',
+            badge: 'Certified BI',
+            desc: 'Reconciled dashboards and self-service reports built strictly on batch Gold.',
+            freshness: 'Refreshed when Gold lands.',
+            governance: 'Never mixed with provisional operational tables.',
+            why: 'Guarantees consistent numbers across all business reports.'
+          },
+          {
+            id: 'firehose', x: 225, y: 175, w: 155, h: 68, type: 'ops',
+            label: 'Lambda → Firehose', sub: 'Micro-batch Buffer',
+            badge: 'Streaming Ingest',
+            desc: 'Lightweight stream processor buffering events into Apache Iceberg at 1+ minute intervals.',
+            freshness: '1–5+ minute lag.',
+            governance: 'Standing cost requires an approved named operational consumer.',
+            why: 'Bridges streaming events into governed Iceberg storage without managing heavy streaming clusters.'
+          },
+          {
+            id: 'fast_silver', x: 425, y: 175, w: 185, h: 68, type: 'ops',
+            label: 'Iceberg Fast Silver', sub: 'PROVISIONAL • Needs Compaction',
+            badge: 'Option A: Fast Silver',
+            desc: 'Governed, SQL-friendly Iceberg table updated every few minutes. Requires automated compaction and snapshot expiration to control small-file read amplification.',
+            freshness: '1–5+ minutes (15–60 min operational tier).',
+            governance: 'Explicitly labeled PROVISIONAL; append-only + dedup view preferred.',
+            why: 'Choose Fast Silver when analysts must join near-real-time operational data with governed lakehouse dimensions.'
+          },
+          {
+            id: 'opensearch', x: 315, y: 274, w: 235, h: 68, type: 'ops',
+            label: 'OpenSearch Index', sub: 'PROVISIONAL • Short TTL (7–30d)',
+            badge: 'Option B: OpenSearch',
+            desc: 'Dedicated search/monitoring store fed directly from the stream with seconds of lag. Carries separate security and standing cluster cost.',
+            freshness: 'Seconds of lag.',
+            governance: 'Uncertified, strict short TTL via Index State Management so it never becomes a shadow warehouse.',
+            why: 'Choose OpenSearch for a small number of dedicated operational monitoring dashboards requiring seconds-level lag.'
+          },
+          {
+            id: 'ops_dash', x: 675, y: 215, w: 215, h: 78, type: 'ops',
+            label: 'Operational BI Dashboards', sub: 'Small Recent-Window Live Views',
+            badge: 'Actionable Ops',
+            desc: 'Monitoring views used by operations teams taking immediate action within minutes to an hour (e.g., delivery failure queues).',
+            freshness: 'Live query on small recent window.',
+            governance: 'Must pass the "10-Minute Test"—if 10 mins older changes no action, move to batch.',
+            why: 'Keeps live monitoring isolated from financial/executive reporting.'
+          },
+          {
+            id: 'non_bi', x: 250, y: 408, w: 300, h: 68, type: 'risk',
+            label: 'Non-BI Automation & Alerting', sub: 'Paging • Fraud Blocking • ML Pipelines',
+            badge: 'Not BI',
+            desc: 'Sub-minute automated alerting, incident paging, fraud blocking, and real-time ML inference.',
+            freshness: 'Seconds to sub-second.',
+            governance: 'Explicitly outside BI scope; routed to dedicated alerting/streaming engines.',
+            why: 'BI tools are designed for human exploration, not automated real-time control loops.'
+          },
+          {
+            id: 'blocked', x: 615, y: 408, w: 275, h: 68, type: 'risk',
+            label: 'FORBIDDEN: Direct Source BI', sub: 'Self-Service Never Queries Operational DBs',
+            badge: 'Blocked Path',
+            desc: 'Connecting Power BI, Tableau, or custom builders directly to operational transactional stores is prohibited.',
+            freshness: 'N/A — Blocked by network & IAM policy.',
+            governance: 'Enforced via VPC isolation and IAM boundaries.',
+            why: 'Prevents production outages, unharmonized metrics, and bypassed tenant security.'
+          }
+        ],
+        links: [
+          { source: 'op_src', target: 'op_batch', style: 'batch' },
+          { source: 'op_batch', target: 'op_bi_std', style: 'batch' },
+          { source: 'op_src', target: 'firehose', style: 'ops' },
+          { source: 'firehose', target: 'fast_silver', style: 'ops' },
+          { source: 'fast_silver', target: 'ops_dash', style: 'ops' },
+          { source: 'op_src', target: 'opensearch', style: 'ops' },
+          { source: 'opensearch', target: 'ops_dash', style: 'ops' },
+          { source: 'op_src', target: 'non_bi', style: 'risk', dashed: true },
+          { source: 'op_src', target: 'blocked', style: 'risk', dashed: true }
+        ]
+      },
+
+      access: {
+        defaultNode: 'custom_builder',
+        lanes: [
+          { x: 20, y: 18, w: 920, h: 120, label: 'PLANE 1: CATALOG & DISCOVERY (METADATA ONLY — ZERO ROWS)', color: '#ecfdf5', stroke: '#a7f3d0', text: '#065f46' },
+          { x: 20, y: 156, w: 920, h: 165, label: 'PLANE 2: JDBC DATA EXECUTION (HIGH-VOLUME BI + TABLE/COLUMN COMMENTS)', color: '#eff6ff', stroke: '#bfdbfe', text: '#1e3a8a' },
+          { x: 20, y: 338, w: 920, h: 160, label: 'PLANE 3: BOUNDED API & ENFORCEMENT GATE', color: '#f8fafc', stroke: '#cbd5e1', text: '#334155' }
+        ],
+        nodes: [
+          {
+            id: 'cat_api', x: 60, y: 50, w: 250, h: 66, type: 'gov',
+            label: 'Catalog API', sub: 'Glossary • SLA • Owner • Quality',
+            badge: 'Discovery Plane',
+            desc: 'Serves dataset metadata, business glossary terms, SLA contracts, and quality scores. Never returns underlying data rows.',
+            freshness: 'Always live metadata.',
+            governance: 'Populated automatically by CI publish pipelines.',
+            why: 'Decouples metadata browsing from compute-heavy query engines.'
+          },
+          {
+            id: 'custom_builder', x: 640, y: 110, w: 255, h: 86, type: 'batch',
+            label: 'Custom Report Builder', sub: 'Catalog API (Discovery) + JDBC/API (Data)',
+            badge: 'Unified UX',
+            desc: 'Reads the Catalog API to render certified data products and glossary tooltips, then executes user queries over JDBC or bounded APIs so users never see the seam.',
+            freshness: 'Metadata live; data cached at serving engine.',
+            governance: 'Passes user corporate identity down to query engine for RLS.',
+            why: 'Combines rich governed discovery with high-performance SQL execution.'
+          },
+          {
+            id: 'jdbc_engine', x: 350, y: 196, w: 225, h: 76, type: 'batch',
+            label: 'JDBC Serving Engine', sub: 'Certified Views + Column Comments',
+            badge: 'JDBC Plane',
+            desc: 'High-throughput SQL execution layer (Athena / Redshift) exposing only certified Gold views with embedded table and column comments.',
+            freshness: 'Batch Gold cadence (or serving cache).',
+            governance: 'Engine-enforced RLS via Lake Formation / session tags.',
+            why: 'Best protocol for BI tools and high-volume analytical extracts.'
+          },
+          {
+            id: 'pbi_tab', x: 640, y: 222, w: 255, h: 74, type: 'batch',
+            label: 'Power BI & Tableau', sub: 'Certified Views Only • Import / Extract',
+            badge: 'Enterprise BI',
+            desc: 'Connects exclusively to certified Gold views over JDBC, carrying essential definitions in view/column comments and clean naming.',
+            freshness: 'Scheduled Import/Extract refresh post-Gold.',
+            governance: 'Bronze and unmodeled Silver schemas denied by default.',
+            why: 'Prevents users from accidentally building executive reports on raw or provisional tables.'
+          },
+          {
+            id: 'bounded_api', x: 350, y: 382, w: 225, h: 74, type: 'ops',
+            label: 'Bounded Query & Billing API', sub: 'Scoped Queries • Mandatory Filters',
+            badge: 'API Plane',
+            desc: 'REST/GraphQL data APIs for bounded operational lookups, billing event-grain queries, and controlled drill-throughs.',
+            freshness: 'Live against partitioned Gold/Silver.',
+            governance: 'Strict pagination, rate limits, and mandatory client/date filters.',
+            why: 'Protects the lakehouse from unbounded ad-hoc API scans.'
+          },
+          {
+            id: 'gate', x: 60, y: 240, w: 225, h: 170, type: 'gov',
+            label: 'IAM / Lake Formation Gate', sub: 'Permissions + CI Publish Checklist',
+            badge: 'Zero-Trust Gate',
+            desc: 'Centralized access control enforcing tenant isolation (Data Cell Filters), certified-view boundaries, and CI publish contracts across both JDBC and API planes.',
+            freshness: 'Evaluated on every query.',
+            governance: 'Bronze/Silver hidden from BI roles; tenant-owned data isolated by corporate identity.',
+            why: 'Security and governance are enforced mechanically, not by trusting client applications.'
+          }
+        ],
+        links: [
+          { source: 'cat_api', target: 'custom_builder', style: 'gov', dashed: true },
+          { source: 'gate', target: 'jdbc_engine', style: 'gov', dashed: true },
+          { source: 'gate', target: 'bounded_api', style: 'gov', dashed: true },
+          { source: 'jdbc_engine', target: 'custom_builder', style: 'batch' },
+          { source: 'jdbc_engine', target: 'pbi_tab', style: 'batch' },
+          { source: 'bounded_api', target: 'custom_builder', style: 'ops' }
+        ]
+      }
+    };
+
+    let currentPatternKey = 'batch';
+    let selectedNodeId = PATTERNS.batch.defaultNode;
+    let flowAnimated = false;
+    let flowTimer = null;
+
+    /* -----------------------------------------------------------------------
+       D3.js ARCHITECTURE RENDERER
+    ------------------------------------------------------------------------ */
+    function renderArchitecture(patternKey) {
+      currentPatternKey = patternKey;
+      const pattern = PATTERNS[patternKey];
+      selectedNodeId = pattern.defaultNode;
+
+      const svg = d3.select('#arch-svg');
+      svg.selectAll('*').remove();
+
+      // Arrowhead markers
+      const defs = svg.append('defs');
+      const markerTypes = [
+        { id: 'arrow-batch', color: '#2563eb' },
+        { id: 'arrow-gov',   color: '#059669' },
+        { id: 'arrow-ops',   color: '#d97706' },
+        { id: 'arrow-risk',  color: '#e11d48' }
+      ];
+      markerTypes.forEach(m => {
+        defs.append('marker')
+          .attr('id', m.id)
+          .attr('viewBox', '0 0 10 10')
+          .attr('refX', 8.5)
+          .attr('refY', 5)
+          .attr('markerWidth', 6)
+          .attr('markerHeight', 6)
+          .attr('orient', 'auto-start-reverse')
+          .append('path')
+          .attr('d', 'M 0 1.5 L 10 5 L 0 8.5 z')
+          .attr('fill', m.color);
+      });
+
+      // 1. Render Lane Backgrounds
+      const laneGroup = svg.append('g').attr('class', 'lanes');
+      pattern.lanes.forEach(lane => {
+        laneGroup.append('rect')
+          .attr('x', lane.x).attr('y', lane.y)
+          .attr('width', lane.w).attr('height', lane.h)
+          .attr('rx', 12)
+          .attr('fill', lane.color)
+          .attr('fill-opacity', 0.65)
+          .attr('stroke', lane.stroke)
+          .attr('stroke-width', 1.2);
+
+        laneGroup.append('text')
+          .attr('x', lane.x + 14)
+          .attr('y', lane.y + 18)
+          .attr('font-size', 10)
+          .attr('font-weight', 700)
+          .attr('letter-spacing', '0.06em')
+          .attr('fill', lane.text)
+          .text(lane.label);
+      });
+
+      // Node lookup map
+      const nodeMap = new Map(pattern.nodes.map(n => [n.id, n]));
+
+      // Compute clean curved path between two node boxes
+      function computeLinkPath(l) {
+        const s = nodeMap.get(l.source);
+        const t = nodeMap.get(l.target);
+        const sx = s.x + s.w / 2;
+        const sy = s.y + s.h / 2;
+        const tx = t.x + t.w / 2;
+        const ty = t.y + t.h / 2;
+
+        let x1, y1, x2, y2;
+        const dx = tx - sx;
+        const dy = ty - sy;
+
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          x1 = dx >= 0 ? s.x + s.w : s.x;
+          y1 = sy;
+          x2 = dx >= 0 ? t.x - 4 : t.x + t.w + 4;
+          y2 = ty;
+          const mx = (x1 + x2) / 2;
+          return `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+        } else {
+          x1 = sx;
+          y1 = dy >= 0 ? s.y + s.h : s.y;
+          x2 = tx;
+          y2 = dy >= 0 ? t.y - 4 : t.y + t.h + 4;
+          const my = (y1 + y2) / 2;
+          return `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
+        }
+      }
+
+      // 2. Render Links
+      const linkGroup = svg.append('g').attr('class', 'links');
+      const linkElements = linkGroup.selectAll('path')
+        .data(pattern.links)
+        .enter()
+        .append('path')
+        .attr('class', 'arch-link')
+        .attr('d', computeLinkPath)
+        .attr('fill', 'none')
+        .attr('stroke', d => THEME_COLORS[d.style].stroke)
+        .attr('stroke-width', 2)
+        .attr('stroke-dasharray', d => d.dashed ? '6 4' : null)
+        .attr('marker-end', d => `url(#arrow-${d.style})`);
+
+      // Flow particles layer
+      const flowGroup = svg.append('g').attr('class', 'flow-particles');
+
+      // 3. Render Nodes
+      const nodeGroup = svg.append('g').attr('class', 'nodes');
+      const nodeElements = nodeGroup.selectAll('g.arch-node')
+        .data(pattern.nodes)
+        .enter()
+        .append('g')
+        .attr('class', d => `arch-node ${d.id === selectedNodeId ? 'selected' : ''}`)
+        .attr('transform', d => `translate(${d.x}, ${d.y})`)
+        .on('click', (event, d) => {
+          selectedNodeId = d.id;
+          nodeElements.classed('selected', n => n.id === selectedNodeId);
+          updateInspector(d);
+        })
+        .on('mouseenter', (event, d) => {
+          const connected = getConnectedNodeIds(d.id, pattern.links);
+          nodeElements.style('opacity', n => connected.has(n.id) ? 1 : 0.25);
+          linkElements.style('opacity', l => (connected.has(l.source) && connected.has(l.target)) ? 1 : 0.15)
+                      .attr('stroke-width', l => (connected.has(l.source) && connected.has(l.target)) ? 2.8 : 2);
+        })
+        .on('mouseleave', () => {
+          nodeElements.style('opacity', 1);
+          linkElements.style('opacity', 1).attr('stroke-width', 2);
+        });
+
+      // Node Box
+      nodeElements.append('rect')
+        .attr('class', 'node-box')
+        .attr('width', d => d.w)
+        .attr('height', d => d.h)
+        .attr('rx', 10)
+        .attr('fill', '#ffffff')
+        .attr('stroke', d => THEME_COLORS[d.type].stroke)
+        .attr('stroke-width', 1.6);
+
+      // Left color accent bar inside node
+      nodeElements.append('rect')
+        .attr('x', 0).attr('y', 0)
+        .attr('width', 5).attr('height', d => d.h)
+        .attr('rx', 2)
+        .attr('fill', d => THEME_COLORS[d.type].stroke);
+
+      // Node Title
+      nodeElements.append('text')
+        .attr('x', d => d.w / 2 + 2)
+        .attr('y', d => d.h / 2 - 5)
+        .attr('text-anchor', 'middle')
+        .attr('font-size', 11.5)
+        .attr('font-weight', 700)
+        .attr('fill', '#0f172a')
+        .text(d => d.label);
+
+      // Node Subtitle
+      nodeElements.append('text')
+        .attr('x', d => d.w / 2 + 2)
+        .attr('y', d => d.h / 2 + 12)
+        .attr('text-anchor', 'middle')
+        .attr('font-size', 9.5)
+        .attr('fill', '#475569')
+        .text(d => d.sub);
+
+      // Update Inspector with default node
+      updateInspector(nodeMap.get(selectedNodeId));
+
+      // Restart flow animation if active
+      if (flowAnimated) {
+        startFlowAnimation(linkElements, flowGroup);
+      }
+    }
+
+    // Trace all upstream and downstream connected nodes for hover lineage highlight
+    function getConnectedNodeIds(startId, links) {
+      const visited = new Set([startId]);
+      // Upstream BFS
+      let queue = [startId];
+      while (queue.length) {
+        const curr = queue.shift();
+        links.forEach(l => {
+          if (l.target === curr && !visited.has(l.source)) {
+            visited.add(l.source);
+            queue.push(l.source);
+          }
+        });
+      }
+      // Downstream BFS
+      queue = [startId];
+      while (queue.length) {
+        const curr = queue.shift();
+        links.forEach(l => {
+          if (l.source === curr && !visited.has(l.target)) {
+            visited.add(l.target);
+            queue.push(l.target);
+          }
+        });
+      }
+      return visited;
+    }
+
+    function updateInspector(node) {
+      const c = THEME_COLORS[node.type];
+      const badge = document.getElementById('inspector-badge');
+      badge.textContent = node.badge;
+      badge.style.backgroundColor = c.badgeBg;
+      badge.style.color = c.badgeText;
+      badge.style.borderColor = c.stroke + '44';
+
+      document.getElementById('inspector-title').textContent = node.label;
+      document.getElementById('inspector-desc').textContent = node.desc;
+      document.getElementById('inspector-freshness').textContent = node.freshness;
+      document.getElementById('inspector-governance').textContent = node.governance;
+      document.getElementById('inspector-why').textContent = node.why;
+    }
+
+    // Subtle D3 Flow Dots Animation
+    function startFlowAnimation(linkElements, flowGroup) {
+      stopFlowAnimation();
+      const paths = [];
+      linkElements.each(function(d) {
+        if (d.style !== 'risk') {
+          paths.push({ el: this, length: this.getTotalLength(), color: THEME_COLORS[d.style].dot });
+        }
+      });
+
+      const dots = flowGroup.selectAll('circle')
+        .data(paths)
+        .enter()
+        .append('circle')
+        .attr('r', 3.5)
+        .attr('fill', d => d.color)
+        .attr('opacity', 0.9);
+
+      const startTime = performance.now();
+      flowTimer = d3.timer(elapsed => {
+        const t = ((elapsed % 2200) / 2200);
+        dots.attr('cx', d => d.el.getPointAtLength(t * d.length).x)
+            .attr('cy', d => d.el.getPointAtLength(t * d.length).y);
+      });
+    }
+
+    function stopFlowAnimation() {
+      if (flowTimer) {
+        flowTimer.stop();
+        flowTimer = null;
+      }
+      d3.select('#arch-svg .flow-particles').selectAll('*').remove();
+    }
+
+    /* -----------------------------------------------------------------------
+       2. GOVERNING PRINCIPLES & FRESHNESS TIER EXPLORER (SECTION 2)
+    ------------------------------------------------------------------------ */
+    const PRINCIPLES = [
+      {
+        id: 'p1', num: '01', tag: 'Freshness Governance', color: 'blue',
+        title: 'Batch-First & Freshness Governance',
+        summary: 'Self-service targets the governed lakehouse, never operational sources. Freshness is a tiered, owned, gated choice—not a browsable default.',
+        rule: 'Apply the "10-Minute Test": if data 10 minutes older changes no action, use batch. Start one tier slower than requested and require a named consumer before paying standing streaming/compaction cost.'
+      },
+      {
+        id: 'p2', num: '02', tag: 'DAMA-DMBOK + Data Mesh', color: 'emerald',
+        title: 'Data as a Product & Data as an Asset',
+        summary: 'Combines DAMA-DMBOK asset stewardship (lifecycle, ownership, tenant vs. company-owned separation) with Data Mesh product packaging.',
+        rule: 'Every published dataset exposes Tier, SLA, Owner, Intended Use, Quality Status, and a "Data as of" timestamp. Tenant-owned and company-owned data share modeling but separate isolation and allowed use.'
+      },
+      {
+        id: 'p3', num: '03', tag: 'Metadata & Semantics', color: 'emerald',
+        title: 'Catalog-Driven Discoverability & Glossary',
+        summary: 'Maintain a single discovery plane (Catalog API + Business Glossary) strictly separate from row execution.',
+        rule: 'Standardize core vocabulary (client, date, channel, event_type, timezone-aware timestamps) and define measures once so Power BI, Tableau, and Custom Builder agree.'
+      },
+      {
+        id: 'p4', num: '04', tag: 'Data Contracts', color: 'amber',
+        title: 'Data Contracts & CI Enforcement',
+        summary: 'Schema, SLA, quality checks, and late-data policies are enforced mechanically via permissions and CI publish checklists—not static docs.',
+        rule: 'Separate late-data policies: rolling restatement for operational delivery dashboards vs. fixed late-data cutoff + append-only adjustment rows for closed billing/finance periods.'
+      },
+      {
+        id: 'p5', num: '05', tag: 'Master Reference Data', color: 'blue',
+        title: 'Client Harmonization & Conformance',
+        summary: 'Standardize client identity across disparate operational sources so cross-domain self-service reporting joins reliably.',
+        rule: 'Maintain client master/crosswalk separately outside source pipelines, ingest into the lakehouse, and enforce canonical client_key conformance in Silver/Gold.'
+      }
+    ];
+
+    function renderPrinciples() {
+      const grid = document.getElementById('principles-grid');
+      grid.innerHTML = '';
+      PRINCIPLES.forEach((p, idx) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `principle-card text-left bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-3 ${idx === 0 ? 'active' : ''}`;
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${p.num} &bull; ${p.tag}</span>
+              <span class="w-2 h-2 rounded-full ${p.color === 'blue' ? 'bg-blue-600' : p.color === 'emerald' ? 'bg-emerald-600' : 'bg-amber-500'}"></span>
+            </div>
+            <h3 class="text-sm font-bold text-slate-900 mb-1.5">${p.title}</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">${p.summary}</p>
+          </div>
+          <div class="pt-3 border-t border-slate-100 text-xs text-slate-700 bg-slate-50/80 -mx-2 px-3 py-2.5 rounded-lg">
+            <span class="font-bold text-slate-900">Enforcement Rule: </span>${p.rule}
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          grid.querySelectorAll('.principle-card').forEach(c => c.classList.remove('active'));
+          card.classList.add('active');
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    const TIERS = [
+      {
+        id: 'daily', label: 'Daily', sub: 'Ready by set time',
+        badge: 'Batch Reconciled', badgeClass: 'bg-slate-200 text-slate-800',
+        mode: 'Power BI Import / Tableau Extract',
+        title: 'Daily Tier — Reconciled Period Reporting',
+        usecases: 'Finance, billing, regulatory reporting, executive KPIs, and period-close reconciliation.',
+        rule: 'Fixed late-data cutoff; closed periods never mutate (use append-only adjustment rows).',
+        modeling: { pct: 95, label: 'Deep (Gold)' },
+        cost: { pct: 20, label: 'Lowest' },
+        restatement: { pct: 10, label: 'Minimal' }
+      },
+      {
+        id: 'hourly', label: 'Hourly to Multi-Hour', sub: 'Recommended Default',
+        badge: 'Recommended Default', badgeClass: 'bg-blue-100 text-blue-800',
+        mode: 'Import / Extract (Post-Gold Refresh)',
+        title: 'Hourly to Multi-Hour — Best Default for Self-Service BI',
+        usecases: 'Client usage, form & participant funnels, SMS/email delivery performance, ops trend dashboards.',
+        rule: 'Fast reports, consistent numbers across tools, low cost, and time for late events to settle.',
+        modeling: { pct: 80, label: 'High (Gold)' },
+        cost: { pct: 35, label: 'Low' },
+        restatement: { pct: 30, label: 'Controlled' }
+      },
+      {
+        id: 'ops', label: '15–60 Minutes', sub: 'Gated Operational BI',
+        badge: 'Provisional • Gated', badgeClass: 'bg-amber-100 text-amber-800',
+        mode: 'Live on Small Recent-Window Table',
+        title: '15–60 Minutes — Actionable Operational Queues',
+        usecases: 'Operational failure queues and SLA-breach tracking where a team acts within the hour.',
+        rule: 'Requires named consumer, Fast Silver compaction or OpenSearch TTL, and explicit PROVISIONAL label.',
+        modeling: { pct: 40, label: 'Light (Silver)' },
+        cost: { pct: 70, label: 'High' },
+        restatement: { pct: 75, label: 'High' }
+      },
+      {
+        id: 'realtime', label: 'Seconds–Minutes', sub: 'Alerting / Non-BI',
+        badge: 'Outside BI Scope', badgeClass: 'bg-rose-100 text-rose-800',
+        mode: 'Streaming / Alerting (Not BI)',
+        title: 'Seconds to Minutes — Automated Alerting & Non-BI',
+        usecases: 'Outage detection, paging, fraud blocking, and real-time ML inference.',
+        rule: 'Keep out of self-service BI; route to dedicated streaming/alerting engines.',
+        modeling: { pct: 15, label: 'Raw / Event' },
+        cost: { pct: 95, label: 'Highest' },
+        restatement: { pct: 90, label: 'Very High' }
+      }
+    ];
+
+    function renderTierExplorer(activeId = 'hourly') {
+      const btnWrap = document.getElementById('tier-buttons');
+      btnWrap.innerHTML = '';
+      TIERS.forEach(t => {
+        const isActive = t.id === activeId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `p-3 rounded-xl border text-left transition-all ${
+          isActive
+            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+        }`;
+        btn.innerHTML = `
+          <div class="text-xs font-bold">${t.label}</div>
+          <div class="text-[11px] ${isActive ? 'text-blue-100' : 'text-slate-500'} mt-0.5">${t.sub}</div>
+        `;
+        btn.addEventListener('click', () => renderTierExplorer(t.id));
+        btnWrap.appendChild(btn);
+      });
+
+      const active = TIERS.find(t => t.id === activeId);
+      const badge = document.getElementById('tier-detail-badge');
+      badge.className = `px-2.5 py-0.5 rounded-full text-[11px] font-bold ${active.badgeClass}`;
+      badge.textContent = active.badge;
+      document.getElementById('tier-detail-mode').textContent = active.mode;
+      document.getElementById('tier-detail-title').textContent = active.title;
+      document.getElementById('tier-detail-usecases').textContent = active.usecases;
+      document.getElementById('tier-detail-rule').textContent = active.rule;
+
+      document.getElementById('meter-modeling-label').textContent = active.modeling.label;
+      document.getElementById('meter-modeling-bar').style.width = active.modeling.pct + '%';
+      document.getElementById('meter-cost-label').textContent = active.cost.label;
+      document.getElementById('meter-cost-bar').style.width = active.cost.pct + '%';
+      document.getElementById('meter-restatement-label').textContent = active.restatement.label;
+      document.getElementById('meter-restatement-bar').style.width = active.restatement.pct + '%';
+    }
+
+    /* -----------------------------------------------------------------------
+       3. SECTION 3: CLIENT HARMONIZATION & PRODUCT CARD MOCKUP
+    ------------------------------------------------------------------------ */
+    function renderHarmonization(mode) {
+      const svg = document.getElementById('harm-svg');
+      const isDim = mode === 'dimension';
+
+      svg.innerHTML = `
+        <defs>
+          <marker id="h-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+          </marker>
+          <marker id="h-arrow-em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+          </marker>
+        </defs>
+        <!-- External Master -->
+        <rect x="14" y="20" width="155" height="68" rx="9" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+        <text x="91" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">Client Master / Crosswalk</text>
+        <text x="91" y="61" text-anchor="middle" font-size="9" fill="#047857">Maintained Separately</text>
+        <text x="91" y="74" text-anchor="middle" font-size="8.5" fill="#047857">(CRM / MDM / Reference)</text>
+
+        <!-- Sources -->
+        <rect x="14" y="128" width="155" height="68" rx="9" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+        <text x="91" y="153" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Disparate Sources</text>
+        <text x="91" y="169" text-anchor="middle" font-size="9" fill="#475569">Forms • SMS • Email • IAC</text>
+        <text x="91" y="182" text-anchor="middle" font-size="8.5" fill="#64748b">(Local source client IDs)</text>
+
+        ${isDim ? `
+          <!-- Option A: Separate Conformed Dimension -->
+          <rect x="215" y="20" width="155" height="68" rx="9" fill="#ffffff" stroke="#059669" stroke-width="2"/>
+          <text x="292" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">dim_client (Gold)</text>
+          <text x="292" y="62" text-anchor="middle" font-size="9" fill="#475569">Canonical client_key</text>
+          <text x="292" y="75" text-anchor="middle" font-size="8.5" fill="#059669">Current Hierarchy &amp; RLS</text>
+
+          <rect x="215" y="128" width="155" height="68" rx="9" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+          <text x="292" y="154" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">Gold Fact Marts</text>
+          <text x="292" y="170" text-anchor="middle" font-size="9" fill="#475569">Stores client_key only</text>
+          <text x="292" y="183" text-anchor="middle" font-size="8.5" fill="#1d4ed8">No history rewrites</text>
+
+          <rect x="415" y="74" width="130" height="72" rx="9" fill="#ffffff" stroke="#2563eb" stroke-width="1.8"/>
+          <text x="480" y="102" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Semantic / BI Join</text>
+          <text x="480" y="118" text-anchor="middle" font-size="9" fill="#475569">Joined on client_key</text>
+          <text x="480" y="131" text-anchor="middle" font-size="8.5" fill="#2563eb">at query time</text>
+
+          <line x1="169" y1="54" x2="211" y2="54" stroke="#059669" stroke-width="2" marker-end="url(#h-arrow-em)"/>
+          <line x1="169" y1="162" x2="211" y2="162" stroke="#2563eb" stroke-width="2" marker-end="url(#h-arrow)"/>
+          <line x1="370" y1="54" x2="412" y2="96" stroke="#059669" stroke-width="2" marker-end="url(#h-arrow-em)"/>
+          <line x1="370" y1="162" x2="412" y2="124" stroke="#2563eb" stroke-width="2" marker-end="url(#h-arrow)"/>
+        ` : `
+          <!-- Option B: Embedded in Gold Dataset -->
+          <rect x="215" y="70" width="175" height="84" rx="9" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+          <text x="302" y="96" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">Wide Gold Dataset</text>
+          <text x="302" y="112" text-anchor="middle" font-size="9" fill="#475569">Denormalized Facts +</text>
+          <text x="302" y="126" text-anchor="middle" font-size="9" fill="#475569">Embedded Client Attributes</text>
+          <text x="302" y="141" text-anchor="middle" font-size="8.5" fill="#1d4ed8">Point-in-time Snapshot</text>
+
+          <rect x="425" y="76" width="120" height="72" rx="9" fill="#ffffff" stroke="#2563eb" stroke-width="1.8"/>
+          <text x="485" y="104" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Drag-and-Drop BI</text>
+          <text x="485" y="120" text-anchor="middle" font-size="9" fill="#475569">Zero-Join Speed</text>
+          <text x="485" y="133" text-anchor="middle" font-size="8.5" fill="#059669">Single Wide View</text>
+
+          <line x1="169" y1="54" x2="212" y2="96" stroke="#059669" stroke-width="2" marker-end="url(#h-arrow-em)"/>
+          <line x1="169" y1="162" x2="212" y2="128" stroke="#2563eb" stroke-width="2" marker-end="url(#h-arrow)"/>
+          <line x1="390" y1="112" x2="421" y2="112" stroke="#2563eb" stroke-width="2" marker-end="url(#h-arrow)"/>
+        `}
+      `;
+
+      document.getElementById('harm-detail-title').textContent = isDim
+        ? 'Option A: Separate Conformed Dimension (dim_client)'
+        : 'Option B: Embedded in Gold Dataset (Denormalized)';
+      document.getElementById('harm-detail-desc').textContent = isDim
+        ? 'Gold fact tables store only the canonical client_key. Client attributes, tiers, and hierarchies live in dim_client and are joined in the semantic layer or BI model.'
+        : 'Canonical client attributes are materialized directly into wide Gold marts/views during the batch Gold job, eliminating runtime joins.';
+      document.getElementById('harm-detail-best').textContent = isDim
+        ? 'Best for: Current client hierarchies, frequent attribute updates, and clean RLS joins without rewriting historical facts.'
+        : 'Best for: Zero-join drag-and-drop speed and immutable point-in-time billing attribution.';
+    }
+
+    const PRODUCTS = {
+      certified: {
+        border: 'border-emerald-200',
+        statusText: 'CERTIFIED GOLD',
+        statusClass: 'bg-emerald-100 text-emerald-800 border border-emerald-300',
+        tier: 'Daily / 6-Hour Batch',
+        ownership: 'Tenant-Owned • RLS Enforced',
+        name: 'gold_billing_client_daily_usage',
+        desc: 'Daily client-by-metric billing and usage aggregate across Digital Forms, SMS, and Email in fixed reporting timezone.',
+        asof: '2026-12-15 06:00 UTC',
+        sla: 'SLA: Ready by 07:00 UTC daily',
+        complete: '99.98%',
+        freshness: '100% (30/30d)',
+        harm: '99.94%',
+        owner: 'Revenue & Billing Data Team (Steward: A. Chen)',
+        latedata: 'Fixed cutoff at T+1 05:00 UTC; late events posted as append-only adjustment rows.',
+        rls: 'Lake Formation Data Cell Filter on canonical client_key (Corporate IdP SSO).',
+        ci: [
+          '✓ Metadata contract complete (Tier, SLA, Owner, Glossary)',
+          '✓ Certified view boundary & RLS policy verified',
+          '✓ Zero null client_key & reconciled against Silver audit'
+        ]
+      },
+      provisional: {
+        border: 'border-amber-300',
+        statusText: 'PROVISIONAL • OPERATIONAL',
+        statusClass: 'bg-amber-100 text-amber-800 border border-amber-300',
+        tier: '15–60 Min (Fast Silver)',
+        ownership: 'Tenant-Owned • Live Small Window',
+        name: 'fast_silver_delivery_failures_7d',
+        desc: 'Rolling 7-day window of failed and bounced SMS/Email delivery events for immediate operations triage. Not for financial reporting.',
+        asof: '2026-12-15 09:42 UTC (3m lag)',
+        sla: 'SLA: 5–15 min target (Best Effort)',
+        complete: '98.40% (Provisional)',
+        freshness: '97.2% (30d)',
+        harm: '99.10%',
+        owner: 'Messaging Operations Team (Named Consumer Approved)',
+        latedata: 'Rolling restatement as late carrier receipts arrive; 7-day retention TTL.',
+        rls: 'Scoped to Ops & Tenant Support roles; mandatory client_id + date filter.',
+        ci: [
+          '✓ Named operational consumer linked & cost-approved',
+          '✓ Automated Iceberg compaction & 7d TTL active',
+          '✓ Explicit PROVISIONAL warning surfaced in Catalog & JDBC comments'
+        ]
+      }
+    };
+
+    function renderProductCard(key) {
+      const p = PRODUCTS[key];
+      const box = document.getElementById('product-card-container');
+      box.className = `rounded-2xl border-2 ${p.border} bg-slate-50/70 p-5 transition-all`;
+
+      const status = document.getElementById('prod-status-badge');
+      status.textContent = p.statusText;
+      status.className = `px-2.5 py-0.5 rounded-full text-[11px] font-bold ${p.statusClass}`;
+
+      document.getElementById('prod-tier-badge').textContent = p.tier;
+      document.getElementById('prod-ownership-badge').textContent = p.ownership;
+      document.getElementById('prod-name').textContent = p.name;
+      document.getElementById('prod-desc').textContent = p.desc;
+      document.getElementById('prod-asof').textContent = p.asof;
+      document.getElementById('prod-sla').textContent = p.sla;
+      document.getElementById('prod-q-complete').textContent = p.complete;
+      document.getElementById('prod-q-freshness').textContent = p.freshness;
+      document.getElementById('prod-q-harm').textContent = p.harm;
+      document.getElementById('prod-owner').textContent = p.owner;
+      document.getElementById('prod-latedata').textContent = p.latedata;
+      document.getElementById('prod-rls').textContent = p.rls;
+
+      const ciList = document.getElementById('prod-ci-list');
+      ciList.innerHTML = p.ci.map(item => `<li>${item}</li>`).join('');
+    }
+
+    /* -----------------------------------------------------------------------
+       4. ANTI-PATTERNS DATA & RENDERER (SECTION 3 — TAB 5)
+    ------------------------------------------------------------------------ */
+    const ANTI_PATTERNS = [
+      {
+        id: 'ap-shadow-db',
+        category: 'Storage & BI',
+        title: 'Separate Data Store Inside the Report Builder or BI Platform',
+        whyFails: 'Copying or persisting rows in a custom builder database (or treating BI extracts as an unofficial warehouse) creates shadow silos, stale metric drift, duplicate ETL maintenance, and bypassed tenant RLS.',
+        insteadDo: 'Keep all analytical data in Lakehouse Gold and accelerate interactive slicing in the serving engine cache (e.g., Redshift). Restrict the custom builder cache strictly to Catalog metadata and UI state.'
+      },
+      {
+        id: 'ap-split-truth',
+        category: 'Metadata & Master',
+        title: 'Multiple Sources of Truth for Metadata or Master Data',
+        whyFails: 'Re-implementing client crosswalks inside each pipeline or maintaining separate business glossaries in Power BI, Tableau, and the Custom Builder guarantees conflicting client counts and broken trust.',
+        insteadDo: 'Maintain Client Master externally once, ingest into a canonical dim_client dimension, and drive all BI consumers from a single Catalog API and certified metric/view definitions.'
+      },
+      {
+        id: 'ap-direct-source',
+        category: 'Storage & BI',
+        title: 'Pointing Self-Service BI Directly at Operational Sources',
+        whyFails: 'Ad-hoc analytical queries cause latency spikes or outages on transactional databases, expose raw unharmonized schemas, and bypass auditability, retention, and late-data controls.',
+        insteadDo: 'Enforce strict network and IAM isolation so self-service BI can only query certified Lakehouse Gold views—never operational databases or source APIs.'
+      },
+      {
+        id: 'ap-app-rls',
+        category: 'Security & RLS',
+        title: 'App-Enforced Multi-Tenant Security (Shared JDBC + WHERE Clause)',
+        whyFails: 'Connecting the custom builder with one shared service principal and relying on application-injected WHERE client_id = ? predicates means a single query-builder bug leaks cross-tenant data.',
+        insteadDo: 'Propagate authenticated corporate identity (STS session tags / IdP roles) down to the query engine so Lake Formation Data Cell Filters or native RLS enforce tenant boundaries mechanically.'
+      },
+      {
+        id: 'ap-rt-default',
+        category: 'Freshness & Modeling',
+        title: '"Real-Time Everywhere" & Blending Provisional with Batch Gold',
+        whyFails: 'Building streaming pipelines without a named consumer incurs permanent compute and Iceberg compaction costs, while mixing provisional operational events into executive reports causes reported numbers to shift unexpectedly.',
+        insteadDo: 'Default to hourly/multi-hour batch Import. Gate 15–60 min operational views with the "10-Minute Test", require a named consumer, label them PROVISIONAL, and keep Batch Gold as the sole source of truth.'
+      },
+      {
+        id: 'ap-raw-fanout',
+        category: 'Freshness & Modeling',
+        title: 'Exposing Bronze/Silver to BI or Flattening Mixed-Grain Marts',
+        whyFails: 'Granting BI users access to Bronze or unmodeled Silver couples dashboards to raw schema drift; flattening two marts of different grains into one wide table causes silent join fan-out and double counting.',
+        insteadDo: 'Deny Bronze/Silver to BI roles by default, expose only certified Gold views, and keep distinct-grain marts separate—joining them via shared dimensions in the semantic layer.'
+      },
+      {
+        id: 'ap-opensearch-wh',
+        category: 'Storage & BI',
+        title: 'Letting OpenSearch Become a Shadow Analytical Warehouse',
+        whyFails: 'Allowing streaming operational indexes to retain months of history creates an expensive, uncertified second warehouse with duplicated security policies and divergent numbers from Gold.',
+        insteadDo: 'Enforce a strict short retention TTL (e.g., 7–30 days via Index State Management), exclude OpenSearch from catalog certification, and keep historical analytics in Iceberg Gold.'
+      },
+      {
+        id: 'ap-doc-gov',
+        category: 'Metadata & Master',
+        title: 'Governance by Static Documentation Instead of Automated Gates',
+        whyFails: 'Wiki checklists and manual review guidelines are bypassed under delivery pressure, leaving datasets without owners, SLAs, compaction policies, or verified RLS filters.',
+        insteadDo: 'Enforce data contracts mechanically through CI publish gates (requiring Tier, SLA, Owner, Quality Status, and RLS verification) backed by IAM/Lake Formation permissions.'
+      }
+    ];
+
+    const AP_CATEGORIES = ['All', 'Storage & BI', 'Metadata & Master', 'Security & RLS', 'Freshness & Modeling'];
+
+    function renderAntiPatterns(activeCategory = 'All') {
+      const filterBar = document.getElementById('ap-filter-bar');
+      filterBar.innerHTML = '';
+
+      AP_CATEGORIES.forEach(cat => {
+        const count = cat === 'All'
+          ? ANTI_PATTERNS.length
+          : ANTI_PATTERNS.filter(a => a.category === cat).length;
+        const isActive = cat === activeCategory;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+          isActive
+            ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+        }`;
+        btn.textContent = `${cat} (${count})`;
+        btn.addEventListener('click', () => renderAntiPatterns(cat));
+        filterBar.appendChild(btn);
+      });
+
+      const grid = document.getElementById('antipatterns-grid');
+      const filtered = activeCategory === 'All'
+        ? ANTI_PATTERNS
+        : ANTI_PATTERNS.filter(a => a.category === activeCategory);
+
+      grid.innerHTML = filtered.map(ap => `
+        <div class="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 flex flex-col justify-between gap-3 hover:border-rose-300 transition-colors">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-200">
+                ✕ Avoid
+              </span>
+              <span class="text-[11px] font-semibold text-slate-500">${ap.category}</span>
+            </div>
+            <h4 class="text-sm font-bold text-slate-900 leading-snug mb-2">${ap.title}</h4>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              <span class="font-semibold text-rose-800">Why it fails: </span>${ap.whyFails}
+            </p>
+          </div>
+          <div class="rounded-xl bg-emerald-50/80 border border-emerald-200/80 p-3 text-xs text-slate-700 leading-relaxed">
+            <span class="font-bold text-emerald-800">✓ Instead do: </span>${ap.insteadDo}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /* -----------------------------------------------------------------------
+       INITIALIZATION & EVENT LISTENERS
+    ------------------------------------------------------------------------ */
+    window.onload = function() {
+      // Section 1: Initial Diagram
+      renderArchitecture('batch');
+
+      // Pattern Switcher
+      document.querySelectorAll('.pattern-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.pattern-tab').forEach(b => {
+            b.className = 'pattern-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50';
+          });
+          btn.className = 'pattern-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-blue-600 text-white border-blue-600 shadow-sm';
+          renderArchitecture(btn.dataset.pattern);
+        });
+      });
+
+      // Animate Flow Toggle
+      const flowBtn = document.getElementById('btn-toggle-flow');
+      flowBtn.addEventListener('click', () => {
+        flowAnimated = !flowAnimated;
+        const indicator = document.getElementById('flow-indicator');
+        const label = document.getElementById('flow-btn-label');
+        if (flowAnimated) {
+          indicator.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+          label.textContent = 'Flow Animation: ON';
+          flowBtn.classList.add('border-emerald-400', 'bg-emerald-50', 'text-emerald-800');
+          startFlowAnimation(d3.selectAll('#arch-svg .arch-link'), d3.select('#arch-svg .flow-particles'));
+        } else {
+          indicator.className = 'w-2 h-2 rounded-full bg-slate-400';
+          label.textContent = 'Animate Data Flow';
+          flowBtn.classList.remove('border-emerald-400', 'bg-emerald-50', 'text-emerald-800');
+          stopFlowAnimation();
+        }
+      });
+
+      // Section 2: Principles & Freshness Explorer
+      renderPrinciples();
+      renderTierExplorer('hourly');
+
+      // Section 3: Consideration Tabs
+      document.querySelectorAll('.cons-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.cons-tab').forEach(t => {
+            t.className = 'cons-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+          });
+          tab.className = 'cons-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-slate-900 text-white border-slate-900 shadow-sm';
+          document.querySelectorAll('.cons-panel').forEach(p => p.classList.add('hidden'));
+          document.getElementById('tab-' + tab.dataset.tab).classList.remove('hidden');
+        });
+      });
+
+      // Harmonization Toggle
+      renderHarmonization('dimension');
+      document.querySelectorAll('.harm-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.harm-btn').forEach(b => {
+            b.className = 'harm-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+          });
+          btn.className = 'harm-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-blue-700 shadow-sm transition-all';
+          renderHarmonization(btn.dataset.harm);
+        });
+      });
+
+      // Product Card Toggle
+      renderProductCard('certified');
+      document.querySelectorAll('.prod-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.prod-btn').forEach(b => {
+            b.className = 'prod-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+          });
+          const activeColor = btn.dataset.prod === 'certified' ? 'text-emerald-700' : 'text-amber-700';
+          btn.className = `prod-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white ${activeColor} shadow-sm transition-all`;
+          renderProductCard(btn.dataset.prod);
+        });
+      });
+
+      // Anti-Patterns Grid
+      renderAntiPatterns('All');
+    };
+  </script>
+</body>
+</html>
+```
