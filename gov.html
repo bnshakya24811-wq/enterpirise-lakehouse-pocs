@@ -796,6 +796,88 @@
         </div>
       </div>
 
+      <!-- Tag Taxonomy Reference -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+        <div class="px-6 py-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">Tag Taxonomy Reference (LF-Tags)</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Each tag: the catalog level it is attached at, its allowed values, who writes it, and why it exists.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
+            <span class="px-2 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">DATABASE</span>
+            <span class="px-2 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">TABLE</span>
+            <span class="px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">COLUMN</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-950/80 text-slate-400 uppercase tracking-wider text-[11px]">
+                <th class="py-3.5 px-6 font-semibold">Tag Key</th>
+                <th class="py-3.5 px-6 font-semibold">Level</th>
+                <th class="py-3.5 px-6 font-semibold">Allowed Values</th>
+                <th class="py-3.5 px-6 font-semibold">Set By</th>
+                <th class="py-3.5 px-6 font-semibold">Rationale</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/80 text-slate-300 align-top">
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6"><code class="font-mono font-bold text-white">data_tier</code></td>
+                <td class="py-3.5 px-6"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">DATABASE</span></td>
+                <td class="py-3.5 px-6 font-mono">silver, gold<div class="text-[10px] text-slate-500 mt-1 font-sans">bronze is logical only (S3/IAM, never in LF).</div></td>
+                <td class="py-3.5 px-6">IaC (Terraform / CDK) at T0</td>
+                <td class="py-3.5 px-6">Scopes every grant to curated layers and inherits to all tables. Safe at DB level because it carries no sensitivity meaning, so a new column cannot gain access from it alone.</td>
+              </tr>
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6"><code class="font-mono font-bold text-white">source_domain</code></td>
+                <td class="py-3.5 px-6"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">DATABASE</span></td>
+                <td class="py-3.5 px-6 font-mono">finance, crm, hr, operations, marketing</td>
+                <td class="py-3.5 px-6">IaC (Terraform / CDK) at T0</td>
+                <td class="py-3.5 px-6">Business-domain boundary. Lets roles such as <code class="font-mono">role-finance-ops</code> be limited to one domain without per-table grants.</td>
+              </tr>
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6"><code class="font-mono font-bold text-white">classification_status</code></td>
+                <td class="py-3.5 px-6"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">TABLE</span> <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">COLUMN</span><div class="text-[10px] text-slate-500 mt-1">Column when quarantined</div></td>
+                <td class="py-3.5 px-6 font-mono">classified, quarantined, steward_approved<div class="text-[10px] text-slate-500 mt-1 font-sans">Absent until first scan.</div></td>
+                <td class="py-3.5 px-6">PII Scanner; Data Steward override (DynamoDB)</td>
+                <td class="py-3.5 px-6">Tracks scan lifecycle. Untagged means unscanned and therefore hidden. <code class="font-mono">quarantined</code> fails closed for nested/JSON columns; <code class="font-mono">steward_approved</code> releases a reviewed false positive.</td>
+              </tr>
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6"><code class="font-mono font-bold text-white">data_classification</code></td>
+                <td class="py-3.5 px-6"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">TABLE</span> <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">COLUMN</span><div class="text-[10px] text-slate-500 mt-1">Column when elevated</div></td>
+                <td class="py-3.5 px-6 font-mono">public, internal, confidential, restricted<div class="text-[10px] text-slate-500 mt-1 font-sans">Table default: internal.</div></td>
+                <td class="py-3.5 px-6">PII Scanner; Gold Tag Propagator (highest wins)</td>
+                <td class="py-3.5 px-6">Sensitivity ladder of the data itself, independent of who may read it. Columns holding PII or quarantined blobs are raised above the table default.</td>
+              </tr>
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6"><code class="font-mono font-bold text-white">pii</code></td>
+                <td class="py-3.5 px-6"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">COLUMN ONLY</span><div class="text-[10px] text-rose-300 mt-1">Never DB or table</div></td>
+                <td class="py-3.5 px-6 font-mono">true, false<div class="text-[10px] text-slate-500 mt-1 font-sans">Absent = unscanned (locked). Not set on quarantined blobs.</div></td>
+                <td class="py-3.5 px-6">PII Scanner (EntityDetector); Steward override; Gold Propagator</td>
+                <td class="py-3.5 px-6">The Default-Deny lock. Every grant requires <code class="font-mono">pii IN ['false','true']</code>, so a newly evolved column has no value and stays invisible to all roles until scanned. Column-only so it cannot be inherited.</td>
+              </tr>
+              <tr class="hover:bg-slate-800/30">
+                <td class="py-3.5 px-6"><code class="font-mono font-bold text-white">pii_type</code></td>
+                <td class="py-3.5 px-6"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">COLUMN ONLY</span></td>
+                <td class="py-3.5 px-6 font-mono">name, contact, financial, gov_id<div class="text-[10px] text-slate-500 mt-1 font-sans">Only when pii=true.</div></td>
+                <td class="py-3.5 px-6">PII Scanner (entity-to-type mapping); Gold Propagator</td>
+                <td class="py-3.5 px-6">Enables selective PII grants, for example marketing sees <code class="font-mono">name, contact</code> while <code class="font-mono">gov_id</code> stays blocked.</td>
+              </tr>
+              <tr id="tax-row-access-level" class="hover:bg-slate-800/30 transition-opacity opacity-40">
+                <td class="py-3.5 px-6"><code class="font-mono font-bold text-indigo-300">access_level</code><div class="mt-1"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">OPTION 2 ONLY</span></div></td>
+                <td class="py-3.5 px-6"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">TABLE</span> <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">COLUMN</span><div class="text-[10px] text-rose-300 mt-1">Never DB</div></td>
+                <td class="py-3.5 px-6 font-mono">tier_1_public, tier_2_internal, tier_3_pii_contact, tier_3_pii_financial, tier_4_restricted</td>
+                <td class="py-3.5 px-6">PII Scanner (derived); Steward override; Gold Propagator (winning tier)</td>
+                <td class="py-3.5 px-6">Keeps continuity with the existing enterprise tier taxonomy. Banned at DB level because it would be inherited by unscanned new columns before the <code class="font-mono">pii</code> lock exists, which leaks data.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="px-6 py-3 border-t border-slate-800 text-[11px] text-slate-400">
+          <strong class="text-slate-300">Option 1</strong> uses the first 6 tags; <strong class="text-slate-300">Option 2</strong> adds <code class="font-mono">access_level</code> (7 tags). Database-level tags are limited to <code class="font-mono">data_tier</code> and <code class="font-mono">source_domain</code>; everything sensitivity-related is applied only after the scan.
+        </div>
+      </div>
+
       <!-- Executive Comparison Matrix -->
       <div class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
         <div class="px-6 py-4 border-b border-slate-800">
@@ -1312,6 +1394,9 @@
         document.getElementById('svg-gold-opt-line').textContent = 'Opt 2: 7 Tags + access_level';
         document.getElementById('telemetry-opt-pill').textContent = 'Mode: Option 2 (+ access_level)';
       }
+
+      const taxRow = document.getElementById('tax-row-access-level');
+      if (taxRow) taxRow.classList.toggle('opacity-40', opt === 1);
 
       renderTab1ComprehensiveDocs();
       renderSimulator();
