@@ -54,6 +54,7 @@
       transition: opacity 0.2s ease;
     }
     .arch-node rect.node-box {
+      filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.08));
       transition: stroke-width 0.18s ease, filter 0.18s ease, stroke 0.18s ease;
     }
     .arch-node:hover rect.node-box {
@@ -191,7 +192,7 @@
                 <span class="w-2.5 h-2.5 rounded-sm bg-rose-600"></span> Restricted / Non-BI
               </span>
             </div>
-            <span class="text-slate-400 hidden sm:inline">Hover to trace path &bull; Click to inspect</span>
+            <span class="text-slate-400 hidden sm:inline">Pills = governance status &amp; SLA &bull; Hover to trace path &bull; Click to inspect</span>
           </div>
 
           <!-- Responsive D3 SVG Canvas -->
@@ -227,6 +228,10 @@
                 <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">Freshness &amp; Access Pattern</h4>
                 <p id="inspector-freshness" class="text-xs text-slate-800 font-medium leading-relaxed"></p>
               </div>
+              <div id="inspector-sla-wrap" class="pt-2 border-t border-slate-200/80">
+                <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">SLA Target</h4>
+                <p id="inspector-sla" class="text-xs text-slate-800 leading-relaxed"></p>
+              </div>
               <div class="pt-2 border-t border-slate-200/80">
                 <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">Governance Rule</h4>
                 <p id="inspector-governance" class="text-xs text-slate-800 leading-relaxed"></p>
@@ -244,6 +249,46 @@
             </div>
           </div>
         </aside>
+      </div>
+
+      <!-- Why JDBC (not API) for data queries -->
+      <div class="mt-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-2 mb-4">
+          <div>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 mb-1.5">
+              Design Decision
+            </span>
+            <h3 class="text-lg font-bold text-slate-900 leading-snug">Why JDBC, not an API, for data queries</h3>
+          </div>
+          <p class="text-xs text-slate-500 max-w-md">
+            Discovery comes from the Catalog API; data access goes through JDBC. An API is kept only for narrow, fixed-shape lookups.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-xl border border-blue-200 bg-blue-50/40 p-4">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-blue-700 mb-2">JDBC: default for self-service</h4>
+            <ul class="space-y-2 text-xs text-slate-700 leading-relaxed">
+              <li><span class="font-semibold text-slate-900">Native to BI tools.</span> Power BI, Tableau, and SQL clients already speak JDBC/ODBC, so no custom connector is built or maintained.</li>
+              <li><span class="font-semibold text-slate-900">Compute moves to the data.</span> Filters, joins, and aggregations run in the SQL engine; only the result set crosses the wire.</li>
+              <li><span class="font-semibold text-slate-900">Built for volume.</span> Bulk, streamed result fetches suit Import/Extract refreshes, where paged JSON would be slow and hit rate limits.</li>
+              <li><span class="font-semibold text-slate-900">Ad-hoc by design.</span> Users can slice by any column of a certified view without waiting for a new endpoint.</li>
+              <li><span class="font-semibold text-slate-900">One governed contract.</span> Every tool queries the same certified views, so KPIs match. RLS and column permissions are enforced in the engine from the caller's identity.</li>
+              <li><span class="font-semibold text-slate-900">Context travels with the data.</span> Table and column comments surface in the tool and align with the Glossary.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-2">API: kept for bounded lookups only</h4>
+            <ul class="space-y-2 text-xs text-slate-700 leading-relaxed">
+              <li><span class="font-semibold text-slate-900">Fixed shape.</span> Each question needs its own endpoint, which leads to endpoint sprawl as self-service needs grow.</li>
+              <li><span class="font-semibold text-slate-900">Logic is re-implemented.</span> Filters and aggregations are rebuilt per endpoint, so metric definitions can drift from the certified views.</li>
+              <li><span class="font-semibold text-slate-900">Poor fit for bulk.</span> Pagination, serialization, and rate limits make large extracts slow and costly.</li>
+              <li><span class="font-semibold text-slate-900">Extra layer to secure.</span> Tenant isolation must be re-checked in the API code instead of relying on engine-enforced RLS.</li>
+              <li><span class="font-semibold text-slate-900">Still right for:</span> narrow operational or billing lookups with mandatory client and date filters, pagination, and rate limits.</li>
+            </ul>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -799,101 +844,141 @@
     const PATTERNS = {
       batch: {
         defaultNode: 'gold',
+        height: 516,
+        footnote: 'SLA values are illustrative defaults — each published dataset declares its own SLA, owner, and quality status in the Catalog API contract.',
         lanes: [
-          { x: 20, y: 18, w: 920, h: 108, label: 'GOVERNANCE & CATALOG PLANE (METADATA & CONTROL ONLY — NEVER RETURNS ROWS)', color: '#ecfdf5', stroke: '#a7f3d0', text: '#065f46' },
-          { x: 20, y: 146, w: 920, h: 250, label: 'STANDARD BATCH LAKEHOUSE DATA PLANE (SOURCE OF TRUTH)', color: '#f8fafc', stroke: '#cbd5e1', text: '#334155' },
-          { x: 20, y: 412, w: 920, h: 90, label: 'CONTROLLED EXCEPTION: FILTERED LIVE DRILL-THROUGH', color: '#fffbeb', stroke: '#fde68a', text: '#92400e' }
+          { x: 20, y: 14, w: 920, h: 80, label: 'GOVERNANCE PLANE  ·  CATALOG API + BUSINESS GLOSSARY  ·  METADATA ONLY, NEVER RETURNS ROWS', color: '#ecfdf5', stroke: '#a7f3d0', text: '#065f46' },
+          { x: 20, y: 110, w: 920, h: 170, label: 'LAKEHOUSE DATA PLANE  ·  MEDALLION LAYERS', color: '#f8fafc', stroke: '#cbd5e1', text: '#334155' },
+          { x: 20, y: 322, w: 920, h: 158, label: 'SELF-SERVICE CONSUMPTION  ·  DISCOVER IN THE CATALOG, ACCESS DATA VIA JDBC', labelPos: 'bottom', color: '#eff6ff', stroke: '#bfdbfe', text: '#1e3a8a' }
         ],
         nodes: [
           {
-            id: 'catalog', x: 50, y: 48, w: 250, h: 64, type: 'gov',
-            label: 'Catalog API & Business Glossary', sub: 'Discovery, SLA, Owner, Quality',
+            id: 'catalog', x: 40, y: 38, w: 854, h: 46, type: 'gov',
+            label: 'Catalog API & Business Glossary',
+            sub: 'Dataset registry • Tier • SLA • Owner • Quality status • Lineage   |   Business terms • Metric definitions • Column context',
             badge: 'Governance Plane',
-            desc: 'Central metadata plane exposing certified datasets, business definitions, SLA contracts, owners, and quality status. Strictly separates discovery from row execution.',
-            freshness: 'Real-time metadata API; never returns data rows.',
-            governance: 'Every published Gold view must register Tier, SLA, Owner, Intended Use, and Quality Status via CI.',
-            why: 'Gives self-service users and the Custom Builder a single trusted storefront without exposing raw storage or unmodeled tables.'
+            desc: 'The single metadata plane for self-service. The Catalog API exposes certified datasets with Tier, SLA, Owner, quality status, and lineage; the Business Glossary supplies business terms, metric definitions, and column context. It describes data but never returns rows.',
+            freshness: 'Live metadata API; never returns data rows.',
+            sla: 'Metadata available 24x7; a dataset is only listed once its SLA, owner, and quality status are registered.',
+            governance: 'Every published Gold view registers Tier, SLA, Owner, Intended Use, and Quality Status. Bronze is registered as technical metadata only and is not discoverable by BI roles.',
+            why: 'Self-service tools discover data and its business context here first, then execute queries separately over JDBC. This keeps discovery cheap and keeps row access behind engine-enforced permissions.'
           },
           {
-            id: 'ci_gate', x: 355, y: 48, w: 250, h: 64, type: 'gov',
-            label: 'CI Publish & Permission Gates', sub: 'Automated Contract & RLS Checks',
-            badge: 'Enforcement',
-            desc: 'Automated CI/CD publish checklist paired with IAM/Lake Formation permissions. Blocks uncertified schemas or missing metadata from reaching BI roles.',
-            freshness: 'Enforced on every schema/view deployment.',
-            governance: 'Permissions and CI gates enforce standards—not static wiki documentation.',
-            why: 'Prevents shadow reporting on Bronze/Silver and guarantees certified views always carry valid SLAs and RLS policies.'
-          },
-          {
-            id: 'sources', x: 40, y: 210, w: 120, h: 72, type: 'slate',
-            label: 'Operational Sources', sub: 'Apps, Forms, APIs',
+            id: 'sources', x: 40, y: 142, w: 92, h: 126, type: 'slate',
+            label: 'Sources', full: 'Operational Sources', sub: 'Apps, Forms, APIs',
+            rows: [
+              { k: 'GOVERNANCE', v: 'Not for BI', tone: 'risk' },
+              { k: 'SLA', v: 'Source-owned', tone: 'slate' }
+            ],
             badge: 'Source Systems',
             desc: 'Upstream transactional databases, SaaS platforms, and event-producing APIs (e.g., DynamoDB, Digital Forms, SMS/Email, Document Archives).',
             freshness: 'Continuous operational writes; never queried directly by BI.',
-            governance: 'Self-service BI is strictly blocked from querying operational sources.',
+            sla: 'Owned by the source system team; no analytical SLA.',
+            governance: 'Self-service BI is blocked from querying operational sources (network and IAM boundaries).',
             why: 'Protects transactional workloads from analytical scan spikes and ensures BI consumes harmonized, audited data.'
           },
           {
-            id: 'ingest', x: 185, y: 210, w: 115, h: 72, type: 'batch',
-            label: 'Event-Driven Batch', sub: 'Streams + Full Load',
+            id: 'ingest', x: 154, y: 142, w: 96, h: 126, type: 'batch',
+            label: 'Ingest', full: 'Event-Driven Batch Ingest', sub: 'Stream + full load',
+            rows: [
+              { k: 'GOVERNANCE', v: 'Schema-checked', tone: 'batch' },
+              { k: 'SLA', v: '5–30 min window', tone: 'batch' }
+            ],
             badge: 'Ingestion',
             desc: 'One-off historical full load followed by event-driven batch windows landing raw records into the lakehouse.',
             freshness: 'Batch window floor (minutes to tens of minutes).',
+            sla: 'Landing window of roughly 5–30 minutes; every downstream SLA is bounded by this floor.',
             governance: 'A downstream Gold table can never promise freshness tighter than its slowest upstream batch window.',
             why: 'Balances low ingestion cost with reliable schema handling and replayability.'
           },
           {
-            id: 'bronze', x: 325, y: 210, w: 100, h: 72, type: 'batch',
-            label: 'Bronze', sub: 'Raw & Immutable',
-            badge: 'Raw Layer',
+            id: 'bronze', x: 272, y: 142, w: 120, h: 126, type: 'batch',
+            label: 'Bronze', sub: 'Raw & immutable',
+            medal: '#c2814a', tint: '#fdf7f1', stroke: '#c2814a',
+            rows: [
+              { k: 'GOVERNANCE', v: 'Restricted: DE only', tone: 'risk' },
+              { k: 'SLA', v: 'Internal, no BI SLA', tone: 'slate' }
+            ],
+            badge: 'Raw Layer • Restricted',
             desc: 'Immutable, append-only landing zone preserving raw source payloads and ingestion timestamps for auditability and replay.',
             freshness: 'Updated per ingestion window.',
-            governance: 'Restricted to data engineering pipelines; denied to BI roles.',
+            sla: 'No BI-facing SLA; internal replay and audit baseline only.',
+            governance: 'Restricted to data engineering pipelines; denied to BI roles and not discoverable in the catalog storefront.',
             why: 'Provides a clean recovery and audit baseline without coupling BI consumers to raw source schema drift.'
           },
           {
-            id: 'silver', x: 450, y: 210, w: 115, h: 72, type: 'batch',
-            label: 'Silver', sub: 'Conformed & Harmonized',
-            badge: 'Conformed Layer',
+            id: 'silver', x: 414, y: 142, w: 146, h: 126, type: 'batch',
+            label: 'Silver', sub: 'Conformed & harmonized',
+            medal: '#94a3b8', tint: '#f8fafc', stroke: '#64748b',
+            rows: [
+              { k: 'GOVERNANCE', v: 'Controlled drill-through', tone: 'ops' },
+              { k: 'SLA', v: 'Intra-day, ~4 h', tone: 'batch' }
+            ],
+            badge: 'Conformed Layer • Controlled',
             desc: 'Cleaned, deduplicated, timezone-aware Iceberg tables with harmonized client keys and standardized event vocabulary.',
             freshness: 'Intra-day batch cadence.',
-            governance: 'Internal engineering & controlled event-grain drill-through only; not a general BI browsing layer.',
+            sla: 'Intra-day freshness (target about 4 hours behind source); engineering-owned, not a BI browsing tier.',
+            governance: 'Engineering use and controlled event-grain drill-through only (mandatory client and date filters). Registered in the catalog, but not granted for general BI browsing.',
             why: 'Solves client harmonization and schema conformance once so all downstream Gold marts agree.'
           },
           {
-            id: 'gold', x: 590, y: 210, w: 125, h: 72, type: 'batch',
-            label: 'Gold', sub: 'Curated Data Products',
-            badge: 'Gold Layer • Default',
+            id: 'gold', x: 582, y: 142, w: 146, h: 126, type: 'batch',
+            label: 'Gold', sub: 'Curated data products',
+            medal: '#eab308', tint: '#fffdf2', stroke: '#ca8a04',
+            rows: [
+              { k: 'GOVERNANCE', v: 'Certified & catalogued', tone: 'gov' },
+              { k: 'SLA', v: 'Hourly–daily by tier', tone: 'batch' }
+            ],
+            badge: 'Gold Layer • Certified',
             desc: 'Purpose-built dimensional marts and aggregates (one dataset per report grain: billing, funnels, delivery performance).',
-            freshness: 'Default: Hourly to multi-hour (or daily for finance/billing).',
-            governance: 'Declares Tier, SLA, Owner, Late-Data Policy, and RLS boundary.',
+            freshness: 'Default: hourly to multi-hour (or daily for finance and billing).',
+            sla: 'Per-dataset tier: hourly or multi-hour by default, daily for finance and billing. Published in the Catalog API with a "Data as of" timestamp.',
+            governance: 'Certified and catalogued. Declares Tier, SLA, Owner, Late-Data Policy, and RLS boundary; CI blocks publication when any are missing.',
             why: 'Aggregated Gold marts keep BI fast, consistent across tools, and low-cost via Import/Extract.'
           },
           {
-            id: 'serving', x: 740, y: 180, w: 180, h: 64, type: 'gov',
-            label: 'Certified Views & Semantic', sub: 'JDBC + Bounded API',
-            badge: 'Serving Layer',
-            desc: 'Certified SQL views, shared metric definitions, and table/column comments exposed over JDBC (high-volume BI) and bounded APIs.',
-            freshness: 'Refreshed immediately when Gold lands.',
-            governance: 'Only certified views are granted to BI roles; RLS enforced at engine layer.',
-            why: 'Ensures Power BI, Tableau, and Custom Builder compute identical KPIs.'
+            id: 'jdbc', x: 750, y: 142, w: 144, h: 126, type: 'gov',
+            label: 'JDBC Serving', full: 'JDBC Serving Endpoint (Certified Views)', sub: 'SQL endpoint • Athena',
+            rows: [
+              { k: 'GOVERNANCE', v: 'Certified views + RLS', tone: 'gov' },
+              { k: 'SLA', v: 'Live on Gold land', tone: 'batch' }
+            ],
+            badge: 'Serving • Data Access',
+            desc: 'The only data-access path for self-service. Certified SQL views, shared metric definitions, and table/column comments are exposed over JDBC to Power BI, Tableau, and the Custom Report Builder.',
+            freshness: 'Reflects Gold as soon as a load lands; no separate copy.',
+            sla: 'Same freshness as the underlying Gold dataset; availability follows the query engine SLA.',
+            governance: 'Only certified views are granted to BI roles; RLS and column controls are enforced in the engine from the caller\'s identity.',
+            why: 'JDBC is chosen over an API because BI tools speak it natively, the engine pushes filters and aggregations down to the data, bulk results stream efficiently, and RLS is enforced in one place. Every tool queries the same certified views, so KPIs match. APIs are kept only for narrow, bounded lookups.'
           },
           {
-            id: 'bi_tools', x: 740, y: 270, w: 180, h: 98, type: 'batch',
-            label: 'Self-Service BI Consumers', sub: 'Power BI • Tableau • Custom Builder',
-            badge: 'Consumption',
-            desc: 'Power BI and Tableau use Import/Extract on certified views. Custom Report Builder reads the Catalog API for discovery and executes queries via JDBC/API so users never see the seam.',
-            freshness: 'Import/Extract refreshed post-Gold (recommended default).',
-            governance: 'Tenant-owned data isolated via RLS; external extracts isolated per tenant.',
-            why: 'Delivers fast, consistent self-service exploration without overwhelming the lakehouse.'
+            id: 'pbi', x: 40, y: 356, w: 250, h: 96, type: 'batch',
+            label: 'Power BI & Tableau', sub: 'Import / Extract on certified views',
+            badge: 'Enterprise BI',
+            desc: 'Connect to the JDBC endpoint on certified Gold views only, with business definitions carried in view and column comments.',
+            freshness: 'Scheduled Import/Extract refresh after Gold lands (recommended default).',
+            sla: 'Refresh follows the Gold tier; dashboards show the "Data as of" timestamp.',
+            governance: 'Bronze and unmodeled Silver are denied by default; tenant-owned data is isolated via RLS.',
+            why: 'Prevents executive reports from being built on raw or provisional tables.'
           },
           {
-            id: 'drillthrough', x: 450, y: 432, w: 300, h: 56, type: 'ops',
-            label: 'Live Filtered Drill-Through', sub: 'Event Grain • Mandatory client + date Filter',
+            id: 'drillthrough', x: 312, y: 356, w: 246, h: 96, type: 'ops',
+            label: 'Live Drill-Through', sub: 'Event grain • client + date filter required',
             badge: 'Controlled Live',
-            desc: 'Targeted investigation path querying Silver/Gold event-grain tables live—never imported into BI memory.',
-            freshness: 'Live query against latest Silver/Gold partition.',
-            governance: 'Mandatory client_id and date predicates enforced; underlying table partitioned/sorted accordingly.',
-            why: 'Supports deep root-cause investigation without bloating BI extracts or triggering full-table scans.'
+            desc: 'Targeted investigation queries over event-grain Silver/Gold, executed live over JDBC and never imported into BI memory.',
+            freshness: 'Live query against the latest Silver/Gold partition.',
+            sla: 'Interactive query latency; bounded by mandatory partition filters.',
+            governance: 'Mandatory client_id and date predicates are enforced and the table is partitioned accordingly.',
+            why: 'Supports root-cause investigation without bloating BI extracts or triggering full-table scans.'
+          },
+          {
+            id: 'custom_builder', x: 580, y: 356, w: 314, h: 96, type: 'batch',
+            label: 'Custom Report Builder', sub: 'Discover via Catalog API • Query via JDBC',
+            badge: 'Self-Service UX',
+            desc: 'Reads the Catalog API and Business Glossary to show certified datasets, definitions, owners, and SLAs, then executes the user\'s query over JDBC so discovery and data access feel like one experience.',
+            freshness: 'Metadata live; data as fresh as the chosen Gold or Silver source.',
+            sla: 'Shows each dataset\'s SLA and "Data as of" time before the user runs a query.',
+            governance: 'Passes the user\'s corporate identity to the engine so RLS applies; it has no direct storage access.',
+            why: 'Data discovery and context come from the catalog, while data access goes only through JDBC.'
           }
         ],
         links: [
@@ -901,13 +986,19 @@
           { source: 'ingest', target: 'bronze', style: 'batch' },
           { source: 'bronze', target: 'silver', style: 'batch' },
           { source: 'silver', target: 'gold', style: 'batch' },
-          { source: 'gold', target: 'serving', style: 'batch' },
-          { source: 'serving', target: 'bi_tools', style: 'batch' },
-          { source: 'catalog', target: 'ci_gate', style: 'gov', dashed: true },
-          { source: 'ci_gate', target: 'serving', style: 'gov', dashed: true },
-          { source: 'catalog', target: 'bi_tools', style: 'gov', dashed: true },
-          { source: 'silver', target: 'drillthrough', style: 'ops', dashed: true },
-          { source: 'drillthrough', target: 'bi_tools', style: 'ops', dashed: true }
+          { source: 'gold', target: 'jdbc', style: 'batch' },
+          { source: 'bronze', target: 'catalog', style: 'gov', dashed: true, points: [[332, 142], [332, 86]] },
+          { source: 'silver', target: 'catalog', style: 'gov', dashed: true, points: [[487, 142], [487, 86]] },
+          { source: 'gold', target: 'catalog', style: 'gov', dashed: true, points: [[655, 142], [655, 86]],
+            label: { text: 'REGISTERS TIER · SLA · OWNER · QUALITY', x: 655, y: 114 } },
+          { source: 'jdbc', target: 'catalog', style: 'gov', dashed: true, points: [[822, 142], [822, 86]] },
+          { source: 'catalog', target: 'custom_builder', style: 'gov', dashed: true,
+            points: [[894, 61], [918, 61], [918, 404], [896, 404]],
+            label: { text: 'STEP 1 · DISCOVER VIA CATALOG API + GLOSSARY', x: 918, y: 232, rotate: -90 } },
+          { source: 'jdbc', target: 'custom_builder', style: 'batch', points: [[822, 268], [822, 354]] },
+          { source: 'jdbc', target: 'pbi', style: 'batch', points: [[822, 268], [822, 300], [165, 300], [165, 354]],
+            label: { text: 'STEP 2 · ALL DATA ACCESS VIA JDBC', x: 560, y: 300 } },
+          { source: 'jdbc', target: 'drillthrough', style: 'ops', points: [[822, 268], [822, 300], [435, 300], [435, 354]] }
         ]
       },
 
@@ -1103,6 +1194,7 @@
 
       const svg = d3.select('#arch-svg');
       svg.selectAll('*').remove();
+      svg.attr('viewBox', `0 0 960 ${pattern.height || 520}`);
 
       // Arrowhead markers
       const defs = svg.append('defs');
@@ -1118,8 +1210,8 @@
           .attr('viewBox', '0 0 10 10')
           .attr('refX', 8.5)
           .attr('refY', 5)
-          .attr('markerWidth', 6)
-          .attr('markerHeight', 6)
+          .attr('markerWidth', 4.5)
+          .attr('markerHeight', 4.5)
           .attr('orient', 'auto-start-reverse')
           .append('path')
           .attr('d', 'M 0 1.5 L 10 5 L 0 8.5 z')
@@ -1140,7 +1232,7 @@
 
         laneGroup.append('text')
           .attr('x', lane.x + 14)
-          .attr('y', lane.y + 18)
+          .attr('y', lane.labelPos === 'bottom' ? lane.y + lane.h - 10 : lane.y + 18)
           .attr('font-size', 10)
           .attr('font-weight', 700)
           .attr('letter-spacing', '0.06em')
@@ -1153,6 +1245,9 @@
 
       // Compute clean curved path between two node boxes
       function computeLinkPath(l) {
+        if (l.points) {
+          return 'M ' + l.points.map(p => p.join(' ')).join(' L ');
+        }
         const s = nodeMap.get(l.source);
         const t = nodeMap.get(l.target);
         const sx = s.x + s.w / 2;
@@ -1192,8 +1287,25 @@
         .attr('fill', 'none')
         .attr('stroke', d => THEME_COLORS[d.style].stroke)
         .attr('stroke-width', 2)
+        .attr('stroke-linejoin', 'round')
         .attr('stroke-dasharray', d => d.dashed ? '6 4' : null)
         .attr('marker-end', d => `url(#arrow-${d.style})`);
+
+      // Link labels (small pills sitting on the line)
+      const labelGroup = svg.append('g').attr('class', 'link-labels').attr('pointer-events', 'none');
+      pattern.links.filter(l => l.label).forEach(l => {
+        const c = THEME_COLORS[l.style];
+        const g = labelGroup.append('g')
+          .attr('transform', `translate(${l.label.x}, ${l.label.y}) rotate(${l.label.rotate || 0})`);
+        const bg = g.append('rect').attr('rx', 8).attr('fill', '#ffffff')
+          .attr('stroke', c.stroke).attr('stroke-opacity', 0.5);
+        const txt = g.append('text')
+          .attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+          .attr('font-size', 8.5).attr('font-weight', 700).attr('letter-spacing', '0.05em')
+          .attr('fill', c.badgeText).text(l.label.text);
+        const bb = txt.node().getBBox();
+        bg.attr('x', bb.x - 8).attr('y', bb.y - 3).attr('width', bb.width + 16).attr('height', bb.height + 6);
+      });
 
       // Flow particles layer
       const flowGroup = svg.append('g').attr('class', 'flow-particles');
@@ -1228,21 +1340,56 @@
         .attr('width', d => d.w)
         .attr('height', d => d.h)
         .attr('rx', 10)
-        .attr('fill', '#ffffff')
-        .attr('stroke', d => THEME_COLORS[d.type].stroke)
+        .attr('fill', d => d.tint || '#ffffff')
+        .attr('stroke', d => d.stroke || THEME_COLORS[d.type].stroke)
         .attr('stroke-width', 1.6);
 
-      // Left color accent bar inside node
-      nodeElements.append('rect')
+      // Left color accent bar (standard nodes)
+      nodeElements.filter(d => !d.medal).append('rect')
         .attr('x', 0).attr('y', 0)
         .attr('width', 5).attr('height', d => d.h)
         .attr('rx', 2)
         .attr('fill', d => THEME_COLORS[d.type].stroke);
 
+      // Medallion header band (Bronze / Silver / Gold), clipped to the rounded box
+      nodeElements.filter(d => d.medal).each(function(d) {
+        const clipId = `clip-${currentPatternKey}-${d.id}`;
+        defs.append('clipPath').attr('id', clipId)
+          .append('rect').attr('width', d.w).attr('height', d.h).attr('rx', 10);
+        d3.select(this).append('rect')
+          .attr('width', d.w).attr('height', 7)
+          .attr('fill', d.medal)
+          .attr('clip-path', `url(#${clipId})`);
+      });
+
+      // Governance-status and SLA pills for layer nodes
+      nodeElements.filter(d => d.rows).each(function(d) {
+        const g = d3.select(this);
+        d.rows.forEach((r, i) => {
+          const y0 = 52 + i * 38;
+          const c = THEME_COLORS[r.tone];
+          g.append('text')
+            .attr('x', 10).attr('y', y0 + 6)
+            .attr('font-size', 7.5).attr('font-weight', 700)
+            .attr('letter-spacing', '0.08em').attr('fill', '#94a3b8')
+            .text(r.k);
+          g.append('rect')
+            .attr('x', 10).attr('y', y0 + 11)
+            .attr('width', d.w - 20).attr('height', 19).attr('rx', 9.5)
+            .attr('fill', c.badgeBg).attr('stroke', c.stroke).attr('stroke-opacity', 0.4);
+          g.append('text')
+            .attr('x', d.w / 2).attr('y', y0 + 21)
+            .attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+            .attr('font-size', 8.5).attr('font-weight', 600)
+            .attr('fill', c.badgeText)
+            .text(r.v);
+        });
+      });
+
       // Node Title
       nodeElements.append('text')
-        .attr('x', d => d.w / 2 + 2)
-        .attr('y', d => d.h / 2 - 5)
+        .attr('x', d => d.rows ? d.w / 2 : d.w / 2 + 2)
+        .attr('y', d => d.rows ? 25 : d.h / 2 - 5)
         .attr('text-anchor', 'middle')
         .attr('font-size', 11.5)
         .attr('font-weight', 700)
@@ -1251,12 +1398,20 @@
 
       // Node Subtitle
       nodeElements.append('text')
-        .attr('x', d => d.w / 2 + 2)
-        .attr('y', d => d.h / 2 + 12)
+        .attr('x', d => d.rows ? d.w / 2 : d.w / 2 + 2)
+        .attr('y', d => d.rows ? 39 : d.h / 2 + 12)
         .attr('text-anchor', 'middle')
         .attr('font-size', 9.5)
         .attr('fill', '#475569')
         .text(d => d.sub);
+
+      // Optional footnote
+      if (pattern.footnote) {
+        svg.append('text')
+          .attr('x', 24).attr('y', (pattern.height || 520) - 12)
+          .attr('font-size', 9).attr('font-style', 'italic').attr('fill', '#64748b')
+          .text(pattern.footnote);
+      }
 
       // Update Inspector with default node
       updateInspector(nodeMap.get(selectedNodeId));
@@ -1303,9 +1458,11 @@
       badge.style.color = c.badgeText;
       badge.style.borderColor = c.stroke + '44';
 
-      document.getElementById('inspector-title').textContent = node.label;
+      document.getElementById('inspector-title').textContent = node.full || node.label;
       document.getElementById('inspector-desc').textContent = node.desc;
       document.getElementById('inspector-freshness').textContent = node.freshness;
+      document.getElementById('inspector-sla-wrap').classList.toggle('hidden', !node.sla);
+      document.getElementById('inspector-sla').textContent = node.sla || '';
       document.getElementById('inspector-governance').textContent = node.governance;
       document.getElementById('inspector-why').textContent = node.why;
     }
