@@ -128,6 +128,9 @@
         <a href="#section-considerations" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors">
           3. Considerations
         </a>
+        <a href="#section-references" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors">
+          4. References
+        </a>
       </nav>
     </div>
   </header>
@@ -817,6 +820,129 @@
         <div id="antipatterns-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <!-- Populated dynamically by JS -->
         </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 4: REFERENCES
+    ====================================================================== -->
+    <section id="section-references" class="scroll-mt-24">
+      <div class="mb-6">
+        <h2 class="text-2xl font-bold text-slate-900">4. References</h2>
+        <p class="text-sm text-slate-600 mt-1 max-w-3xl">
+          Primary sources (vendor documentation, standards, and the original authors) for the concepts and platform behaviours used on this page. Each entry states what it supports.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+        <!-- Architecture & governance concepts -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Architecture &amp; governance concepts</h3>
+          <ol class="space-y-3 text-sm text-slate-700 list-decimal list-inside marker:text-slate-400 marker:font-semibold">
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://learn.microsoft.com/en-us/azure/databricks/lakehouse/medallion" target="_blank" rel="noopener noreferrer">What is the medallion lakehouse architecture?</a>
+              <span class="text-slate-500"> &mdash; Microsoft Learn / Databricks.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> Bronze (raw, not for analysts), Silver (cleaned, validated, deduplicated), Gold (aggregated, business-facing, performance-tuned); gold is for BI and executives.</div>
+            </li>
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://martinfowler.com/articles/data-mesh-principles.html" target="_blank" rel="noopener noreferrer">Data Mesh Principles and Logical Architecture</a>
+              <span class="text-slate-500"> &mdash; Z. Dehghani, martinfowler.com, 2020.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> data as a product (discoverable, understandable, trustworthy, secure), per-product SLOs, self-serve platform, governance automated by the platform.</div>
+            </li>
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://dama.org/learning-resources/dama-data-management-body-of-knowledge-dmbok/" target="_blank" rel="noopener noreferrer">DAMA-DMBOK: Data Management Body of Knowledge</a>
+              <span class="text-slate-500"> &mdash; DAMA International.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> data governance and stewardship as a discipline (ownership, glossary, quality).</div>
+            </li>
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://github.com/bitol-io/open-data-contract-standard" target="_blank" rel="noopener noreferrer">Open Data Contract Standard (ODCS)</a>
+              <span class="text-slate-500"> &mdash; Bitol, LF AI &amp; Data.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> data contracts as producer&ndash;consumer agreements covering schema, data quality, SLA, roles, and ownership.</div>
+            </li>
+          </ol>
+        </div>
+
+        <!-- Access, JDBC & identity -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Data access (JDBC), identity &amp; row/column security</h3>
+          <ol start="5" class="space-y-3 text-sm text-slate-700 list-decimal list-inside marker:text-slate-400 marker:font-semibold">
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://docs.aws.amazon.com/athena/latest/ug/connect-with-jdbc.html" target="_blank" rel="noopener noreferrer">Connect to Amazon Athena with JDBC</a>
+              <span class="text-slate-500"> &mdash; AWS Docs.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> JDBC as a supported access path for BI tools and custom applications; v3 driver reads results directly from S3 for bulk retrieval.</div>
+            </li>
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://docs.aws.amazon.com/athena/latest/ug/athena-bi-tools-jdbc-odbc.html" target="_blank" rel="noopener noreferrer">Use Athena drivers and extensions</a>
+              <span class="text-slate-500"> &mdash; AWS Docs.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> one set of standard drivers (JDBC, ODBC, ADBC) for BI tools, SQL clients, and custom applications.</div>
+            </li>
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://docs.aws.amazon.com/athena/latest/ug/using-trusted-identity-propagation.html" target="_blank" rel="noopener noreferrer">Trusted identity propagation with Athena drivers</a>
+              <span class="text-slate-500"> &mdash; AWS Docs.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> the end user's IdP identity flowing through JDBC/ODBC (Power BI, Tableau, DBeaver) so Lake Formation permissions are enforced per user and access is auditable.</div>
+            </li>
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html" target="_blank" rel="noopener noreferrer">Data filtering and cell-level security in Lake Formation</a>
+              <span class="text-slate-500"> &mdash; AWS Docs.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> engine-enforced row, column, and cell-level filters (RLS/CLS), so security does not depend on the BI tool.</div>
+            </li>
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://docs.aws.amazon.com/athena/latest/ug/views.html" target="_blank" rel="noopener noreferrer">Work with views in Athena</a>
+              <span class="text-slate-500"> &mdash; AWS Docs.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> certified views that expose a subset, combine tables (e.g. UNION ALL), and hide underlying complexity from consumers.</div>
+            </li>
+          </ol>
+        </div>
+
+        <!-- Performance & caching -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Performance, caching &amp; BI connectivity</h3>
+          <ol start="10" class="space-y-3 text-sm text-slate-700 list-decimal list-inside marker:text-slate-400 marker:font-semibold">
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://docs.aws.amazon.com/athena/latest/ug/reusing-query-results.html" target="_blank" rel="noopener noreferrer">Reuse query results in Athena</a>
+              <span class="text-slate-500"> &mdash; AWS Docs.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> result reuse only for matching queries in the same workgroup within a max age. <b>Caveat:</b> not supported for tables protected by row/column-level (fine-grained) access control, so do not rely on it for RLS-protected data.</div>
+            </li>
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://docs.aws.amazon.com/redshift/latest/dg/c_challenges_achieving_high_performance_queries.html" target="_blank" rel="noopener noreferrer">Amazon Redshift: factors affecting query performance</a>
+              <span class="text-slate-500"> &mdash; AWS Docs.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> Redshift result caching and sort keys as the basis of the repeat-query latency comparison with Athena.</div>
+            </li>
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://learn.microsoft.com/en-us/power-query/connectors/amazon-athena" target="_blank" rel="noopener noreferrer">Amazon Athena connector for Power Query</a>
+              <span class="text-slate-500"> &mdash; Microsoft Learn.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> Power BI connects to Athena via ODBC and offers Import (smaller data) or DirectQuery (larger data) modes.</div>
+            </li>
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://docs.aws.amazon.com/opensearch-service/latest/developerguide/ism.html" target="_blank" rel="noopener noreferrer">Index State Management in Amazon OpenSearch Service</a>
+              <span class="text-slate-500"> &mdash; AWS Docs.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> policy-driven lifecycle (e.g. delete indexes after a set age) for the operational hot-tier / TTL pattern.</div>
+            </li>
+          </ol>
+        </div>
+
+        <!-- Streaming & Iceberg -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Streaming ingestion &amp; table maintenance</h3>
+          <ol start="14" class="space-y-3 text-sm text-slate-700 list-decimal list-inside marker:text-slate-400 marker:font-semibold">
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://docs.aws.amazon.com/firehose/latest/dev/apache-iceberg-destination.html" target="_blank" rel="noopener noreferrer">Deliver data to Apache Iceberg Tables with Amazon Data Firehose</a>
+              <span class="text-slate-500"> &mdash; AWS Docs.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> streaming ingest straight into Iceberg tables with Lake Formation access control; self-managed Iceberg tables need their own compaction and snapshot expiration.</div>
+            </li>
+            <li>
+              <a class="text-blue-600 hover:underline font-medium" href="https://iceberg.apache.org/docs/latest/maintenance/" target="_blank" rel="noopener noreferrer">Apache Iceberg: Maintenance</a>
+              <span class="text-slate-500"> &mdash; Apache Iceberg docs.</span>
+              <div class="ml-5 text-xs text-slate-500"><b>Supports:</b> compacting small files from streaming writes, expiring snapshots, cleaning old metadata and orphan files &mdash; required to keep a fast-refresh Silver layer performant.</div>
+            </li>
+          </ol>
+        </div>
+
+      </div>
+
+      <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        <b>Design guidance, not cited fact:</b> the specific SLA figures shown in the diagram (e.g. 5&ndash;30 min ingest window, ~4 h Silver, hourly&ndash;daily Gold), the tier names, and the recommendation to prefer JDBC over a bespoke query API are illustrative design defaults and reasoning, not claims made by the sources above. Tune them per data product with the owning domain. Sources were checked on the date of authoring; vendor documentation changes, so re-verify before reuse.
       </div>
     </section>
 
